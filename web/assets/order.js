@@ -66,6 +66,7 @@
     byId("mobile-basket").hidden = !mobile.matches;
     if (!mobile.matches && sheet.open) sheet.close();
     (mobile.matches ? sheet : byId("desktop-basket")).append(basket);
+    renderCart();
   }
 
   function canSkipDetails() {
@@ -84,15 +85,19 @@
   }
 
   function confirmDetails() {
-    if (!sheet.open || confirmButton.disabled) return;
+    if (confirmButton.disabled || (mobile.matches && !sheet.open)) return;
     const contact = checkContact();
     if (!contact) return;
     confirmedContact = contact;
     showContact(contact);
-    message(feedback, "");
-    updateMobileSubmit();
-    sheet.close();
-    mobileSubmit.focus();
+    if (sheet.open) {
+      message(feedback, "");
+      sheet.close();
+      mobileSubmit.focus();
+    } else {
+      message(feedback, "收货信息已确认。", "confirmed");
+    }
+    updateCheckoutActions();
   }
 
   mobile.addEventListener("change", placeBasket);
@@ -115,7 +120,7 @@
     input.addEventListener("input", () => {
       if (input.getAttribute("aria-invalid") === "true") message(feedback, "");
       input.removeAttribute("aria-invalid");
-      updateMobileSubmit();
+      updateCheckoutActions();
     });
   }
 
@@ -136,7 +141,7 @@
     const organized = delivery.fillDeliveryFields(readContact(), transcript.value);
     if (basket.querySelector('[aria-invalid="true"]')) message(feedback, "");
     showContact(organized.contact);
-    updateMobileSubmit();
+    updateCheckoutActions();
     message(byId("delivery-status"), organized.message);
   });
 
@@ -190,9 +195,11 @@
     renderCart();
   }
 
-  function updateMobileSubmit() {
+  function updateCheckoutActions() {
+    const confirmed = canSkipDetails();
+    if (!confirmed && feedback.dataset.kind === "confirmed") message(feedback, "");
     mobileSubmit.textContent = sending ? "正在确认…" : state.pending ? "确认待处理订单"
-      : canSkipDetails() ? (preview ? "发送演示订单" : "提交测试订单") : "去下单";
+      : confirmed ? (preview ? "发送演示订单" : "提交测试订单") : "去下单";
   }
 
   function renderCart() {
@@ -218,12 +225,12 @@
     byId("total").textContent = money(total);
     byId("mobile-total").textContent = money(total);
     mobileSubmit.disabled = sending || (!locked && !hasItems);
-    updateMobileSubmit();
+    updateCheckoutActions();
     note.readOnly = locked;
     byId("submit").hidden = locked;
     byId("submit").disabled = sending || !hasItems;
     confirmButton.hidden = locked;
-    confirmButton.disabled = sending || !hasItems;
+    confirmButton.disabled = sending || locked || (mobile.matches && !hasItems);
     byId("retry").hidden = !locked;
     byId("retry").disabled = sending;
     byId("retry").textContent = sending ? "正在确认…" : "重试确认同一单";
@@ -400,7 +407,6 @@
   }
   placeBasket();
   byId("reload-menu").addEventListener("click", loadMenu);
-  renderCart();
   renderTracking();
   loadMenu();
   pollStatus();

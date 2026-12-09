@@ -49,8 +49,8 @@ button {
 button:hover:not(:disabled) { background: var(--accent-light); }
 button:disabled { color: #58695f; background: #ebeee8; border-color: var(--line); cursor: default; }
 button:focus-visible, input:focus-visible, textarea:focus-visible, summary:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
-.primary:not(:disabled) { background: var(--accent); color: #fff; border-color: var(--accent); }
-.primary:hover:not(:disabled) { background: var(--accent-hover); }
+.primary:not(:disabled), .checkout-sheet #confirm-details:not(:disabled) { background: var(--accent); color: #fff; border-color: var(--accent); }
+.primary:hover:not(:disabled), .checkout-sheet #confirm-details:hover:not(:disabled) { background: var(--accent-hover); }
 .reject:not(:disabled) { color: var(--error); }
 .reject:hover:not(:disabled) { background: var(--error-light); }
 
@@ -99,7 +99,7 @@ h3 { font-size: 1.02rem; }
 .checkout .basket-lines li { align-items: center; }
 .basket-item { display: grid; }
 .basket-item span { color: var(--muted); }
-#close-details, #confirm-details { display: none; }
+#close-details { display: none; }
 .receipt label { display: block; margin: 1.15rem 0 .35rem; font-size: .9rem; font-weight: 650; }
 .receipt label span { font-weight: 400; margin-left: .35rem; }
 textarea, .checkout input {
@@ -223,11 +223,14 @@ textarea:read-only, .checkout input:read-only { background: #ebeee8; }
   background: var(--surface);
 }
 .checkout-sheet .basket-heading h2 { margin: 0; }
-.checkout-sheet #close-details, .checkout-sheet #confirm-details { display: block; }
+.checkout-sheet #close-details { display: block; }
 .checkout-sheet #submit { display: none; }
+.checkout-actions { display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: .55rem; }
+.checkout-actions > :is(.total, .notice, #retry) { grid-column: 1 / -1; }
 .checkout-sheet .checkout-actions {
   position: sticky;
   bottom: 0;
+  grid-template-columns: minmax(0, 1fr);
   padding-block: .4rem calc(.6rem + env(safe-area-inset-bottom));
   background: var(--surface);
 }
@@ -334,7 +337,7 @@ textarea:read-only, .checkout input:read-only { background: #ebeee8; }
             <div class="checkout-actions">
               <div class="total"><span>合计</span><strong id="total">¥0.00</strong></div>
               <p id="submit-message" class="notice" role="status" hidden></p>
-              <button class="primary submit" id="confirm-details" type="button" disabled>确认信息</button>
+              <button class="submit" id="confirm-details" type="button" disabled>确认信息</button>
               <button class="primary submit" id="submit" type="submit" disabled>提交测试订单</button>
               <button class="primary submit" id="retry" type="submit" hidden>重试确认同一单</button>
             </div>
@@ -694,6 +697,7 @@ textarea:read-only, .checkout input:read-only { background: #ebeee8; }
     byId("mobile-basket").hidden = !mobile.matches;
     if (!mobile.matches && sheet.open) sheet.close();
     (mobile.matches ? sheet : byId("desktop-basket")).append(basket);
+    renderCart();
   }
 
   function canSkipDetails() {
@@ -712,15 +716,19 @@ textarea:read-only, .checkout input:read-only { background: #ebeee8; }
   }
 
   function confirmDetails() {
-    if (!sheet.open || confirmButton.disabled) return;
+    if (confirmButton.disabled || (mobile.matches && !sheet.open)) return;
     const contact = checkContact();
     if (!contact) return;
     confirmedContact = contact;
     showContact(contact);
-    message(feedback, "");
-    updateMobileSubmit();
-    sheet.close();
-    mobileSubmit.focus();
+    if (sheet.open) {
+      message(feedback, "");
+      sheet.close();
+      mobileSubmit.focus();
+    } else {
+      message(feedback, "收货信息已确认。", "confirmed");
+    }
+    updateCheckoutActions();
   }
 
   mobile.addEventListener("change", placeBasket);
@@ -743,7 +751,7 @@ textarea:read-only, .checkout input:read-only { background: #ebeee8; }
     input.addEventListener("input", () => {
       if (input.getAttribute("aria-invalid") === "true") message(feedback, "");
       input.removeAttribute("aria-invalid");
-      updateMobileSubmit();
+      updateCheckoutActions();
     });
   }
 
@@ -764,7 +772,7 @@ textarea:read-only, .checkout input:read-only { background: #ebeee8; }
     const organized = delivery.fillDeliveryFields(readContact(), transcript.value);
     if (basket.querySelector('[aria-invalid="true"]')) message(feedback, "");
     showContact(organized.contact);
-    updateMobileSubmit();
+    updateCheckoutActions();
     message(byId("delivery-status"), organized.message);
   });
 
@@ -818,9 +826,11 @@ textarea:read-only, .checkout input:read-only { background: #ebeee8; }
     renderCart();
   }
 
-  function updateMobileSubmit() {
+  function updateCheckoutActions() {
+    const confirmed = canSkipDetails();
+    if (!confirmed && feedback.dataset.kind === "confirmed") message(feedback, "");
     mobileSubmit.textContent = sending ? "正在确认…" : state.pending ? "确认待处理订单"
-      : canSkipDetails() ? (preview ? "发送演示订单" : "提交测试订单") : "去下单";
+      : confirmed ? (preview ? "发送演示订单" : "提交测试订单") : "去下单";
   }
 
   function renderCart() {
@@ -846,12 +856,12 @@ textarea:read-only, .checkout input:read-only { background: #ebeee8; }
     byId("total").textContent = money(total);
     byId("mobile-total").textContent = money(total);
     mobileSubmit.disabled = sending || (!locked && !hasItems);
-    updateMobileSubmit();
+    updateCheckoutActions();
     note.readOnly = locked;
     byId("submit").hidden = locked;
     byId("submit").disabled = sending || !hasItems;
     confirmButton.hidden = locked;
-    confirmButton.disabled = sending || !hasItems;
+    confirmButton.disabled = sending || locked || (mobile.matches && !hasItems);
     byId("retry").hidden = !locked;
     byId("retry").disabled = sending;
     byId("retry").textContent = sending ? "正在确认…" : "重试确认同一单";
@@ -1028,7 +1038,6 @@ textarea:read-only, .checkout input:read-only { background: #ebeee8; }
   }
   placeBasket();
   byId("reload-menu").addEventListener("click", loadMenu);
-  renderCart();
   renderTracking();
   loadMenu();
   pollStatus();

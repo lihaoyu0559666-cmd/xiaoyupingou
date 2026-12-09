@@ -42,8 +42,8 @@ button {
 button:hover:not(:disabled) { background: var(--accent-light); }
 button:disabled { color: #58695f; background: #ebeee8; border-color: var(--line); cursor: default; }
 button:focus-visible, input:focus-visible, textarea:focus-visible, summary:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
-.primary:not(:disabled) { background: var(--accent); color: #fff; border-color: var(--accent); }
-.primary:hover:not(:disabled) { background: var(--accent-hover); }
+.primary:not(:disabled), .checkout-sheet #confirm-details:not(:disabled) { background: var(--accent); color: #fff; border-color: var(--accent); }
+.primary:hover:not(:disabled), .checkout-sheet #confirm-details:hover:not(:disabled) { background: var(--accent-hover); }
 .reject:not(:disabled) { color: var(--error); }
 .reject:hover:not(:disabled) { background: var(--error-light); }
 
@@ -92,7 +92,7 @@ h3 { font-size: 1.02rem; }
 .checkout .basket-lines li { align-items: center; }
 .basket-item { display: grid; }
 .basket-item span { color: var(--muted); }
-#close-details, #confirm-details { display: none; }
+#close-details { display: none; }
 .receipt label { display: block; margin: 1.15rem 0 .35rem; font-size: .9rem; font-weight: 650; }
 .receipt label span { font-weight: 400; margin-left: .35rem; }
 textarea, .checkout input {
@@ -216,11 +216,14 @@ textarea:read-only, .checkout input:read-only { background: #ebeee8; }
   background: var(--surface);
 }
 .checkout-sheet .basket-heading h2 { margin: 0; }
-.checkout-sheet #close-details, .checkout-sheet #confirm-details { display: block; }
+.checkout-sheet #close-details { display: block; }
 .checkout-sheet #submit { display: none; }
+.checkout-actions { display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: .55rem; }
+.checkout-actions > :is(.total, .notice, #retry) { grid-column: 1 / -1; }
 .checkout-sheet .checkout-actions {
   position: sticky;
   bottom: 0;
+  grid-template-columns: minmax(0, 1fr);
   padding-block: .4rem calc(.6rem + env(safe-area-inset-bottom));
   background: var(--surface);
 }
