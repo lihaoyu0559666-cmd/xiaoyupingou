@@ -72,10 +72,19 @@ async function verify() {
 
   require("../wechat/miniprogram/pages/order/index.js");
   let page = await loadPage();
+  page.beginCheckout();
+  assert.equal(page.data.checkoutOpen, false);
+  page.openCheckout();
+  await page.submitOrder();
+  assert.equal(submissions.length, 0);
+  page.closeCheckout();
   const item = page.data.menu[0];
   page.changeQuantity({ currentTarget: { dataset: { id: item.id, delta: 1 } } });
   page.changeQuantity({ currentTarget: { dataset: { id: item.id, delta: 1 } } });
   page.changeNote({ detail: { value: "小程序验证，少辣" } });
+  await page.beginCheckout();
+  assert.equal(page.data.checkoutOpen, true);
+  assert.equal(submissions.length, 0);
   await page.submitOrder();
   assert.equal(submissions.length, 0);
   assert.match(page.data.feedback, /姓名/);
@@ -102,6 +111,8 @@ async function verify() {
   assert.equal(page.data.tracking.number, lostResponse.order_number);
   assert.equal(page.data.tracking.status, "已提交，等待派送员接单");
   assert.equal(page.data.tracking.amount, `¥${(item.price_cents * 2 / 100).toFixed(2)}`);
+  assert.equal(page.data.checkoutOpen, false);
+  assert.equal(page.data.canSubmitDirect, true);
 
   const headers = { Authorization: staffAuth, "Content-Type": "application/json" };
   const staffOrders = await (await fetch(service + "/api/staff/orders", { headers })).json();
@@ -114,6 +125,23 @@ async function verify() {
     await page.refreshProgress();
     assert.equal(page.data.tracking.status, label);
   }
+  page.onUnload();
+  page = await loadPage();
+  assert.deepEqual(page.data.contact, submissions[0].payload.contact);
+  page.changeQuantity({ currentTarget: { dataset: { id: item.id, delta: 1 } } });
+  page.openCheckout();
+  page.changeContact({ currentTarget: { dataset: { field: "address" } }, detail: { value: "" } });
+  page.closeCheckout();
+  await page.beginCheckout();
+  assert.equal(page.data.checkoutOpen, true);
+  await page.submitOrder();
+  assert.match(page.data.feedback, /地址/);
+  assert.equal(submissions.length, 2);
+  page.changeContact({ currentTarget: { dataset: { field: "address" } }, detail: { value: "示例路20号" } });
+  page.closeCheckout();
+  await page.beginCheckout();
+  assert.equal(page.data.checkoutOpen, false);
+  assert.equal(submissions[2].payload.contact.address, "示例路20号");
   page.onUnload();
   await verifyOutOfOrderResponses();
   console.log("Mini Program logic: new order, lost response, reopening, idempotent retry, accepted and delivered.");
@@ -135,6 +163,7 @@ async function verifyOutOfOrderResponses() {
     };
     const first = await loadPage();
     select(first);
+    first.openCheckout();
     const delayed = first.submitOrder();
     await Promise.resolve();
     first.onUnload();

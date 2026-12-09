@@ -30,6 +30,8 @@ Page({
     note: "",
     contact: emptyContact(),
     contactFocus: "",
+    checkoutOpen: false,
+    canSubmitDirect: false,
     assistOpen: false,
     transcript: "",
     deliveryMessage: "",
@@ -65,7 +67,7 @@ Page({
     if (pending) {
       this.fillPending(pending);
       this.setData({ feedback: "暂未确认。可重试确认同一单。" });
-    }
+    } else this.fillPending(null);
     this.updateCart();
     this.updateTracking();
     this.loadMenu();
@@ -97,7 +99,30 @@ Page({
 
   fillPending(pending) {
     this.quantities = new Map((pending?.items || []).map(line => [line.menu_id, line.quantity]));
-    this.setData({ note: pending?.note || "", contact: pending?.contact || emptyContact() });
+    const contact = pending?.contact || this.orderState.lastContact || emptyContact();
+    this.setData({ note: pending?.note || "" });
+    this.setContact(contact);
+  },
+
+  setContact(contact) {
+    const canSubmitDirect = Boolean(this.orderState.lastContact && delivery.validateContact(contact).contact);
+    this.setData({ contact, canSubmitDirect });
+  },
+
+  openCheckout() {
+    this.setData({ checkoutOpen: true });
+  },
+
+  closeCheckout() {
+    this.setData({ checkoutOpen: false, contactFocus: "" });
+  },
+
+  ignoreTouchMove() {},
+
+  beginCheckout() {
+    if (this.data.sending || (!this.orderState.pending && !this.data.lines.length)) return;
+    if (!this.orderState.pending && this.data.canSubmitDirect) return this.submitOrder();
+    this.openCheckout();
   },
 
   async loadMenu() {
@@ -147,7 +172,9 @@ Page({
 
   changeContact(event) {
     const { field } = event.currentTarget.dataset;
-    this.setData({ [`contact.${field}`]: event.detail.value, contactFocus: "" });
+    this.setContact({ ...this.data.contact, [field]: event.detail.value });
+    if (this.data.contactFocus === field) this.setData({ feedback: "" });
+    this.setData({ contactFocus: "" });
   },
 
   toggleDeliveryAssist() {
@@ -165,7 +192,9 @@ Page({
       return;
     }
     const organized = delivery.fillDeliveryFields(this.data.contact, this.data.transcript);
-    this.setData({ contact: organized.contact, deliveryMessage: organized.message });
+    this.setContact(organized.contact);
+    if (this.data.contactFocus) this.setData({ feedback: "", contactFocus: "" });
+    this.setData({ deliveryMessage: organized.message });
   },
 
   updateTracking() {
@@ -201,9 +230,13 @@ Page({
     if (this.data.sending || !this.origin || (!this.orderState.pending && !this.data.lines.length)) return;
     let contact;
     if (!this.orderState.pending) {
+      if (!this.data.checkoutOpen && !this.data.canSubmitDirect) {
+        this.openCheckout();
+        return;
+      }
       const checked = delivery.validateContact(this.data.contact);
       if (!checked.contact) {
-        this.setData({ feedback: checked.message, contactFocus: checked.key });
+        this.setData({ checkoutOpen: true, feedback: checked.message, contactFocus: checked.key });
         return;
       }
       contact = checked.contact;
@@ -220,7 +253,7 @@ Page({
           this.orderState = stored;
           if (!this.unloaded) {
             this.fillPending(stored.pending);
-            this.setData({ feedback: "已有一笔待确认订单，请先确认同一单。" });
+            this.setData({ checkoutOpen: true, feedback: "已有一笔待确认订单，请先确认同一单。" });
           }
           return;
         }
@@ -239,6 +272,7 @@ Page({
       if (!this.unloaded) {
         this.fillPending(this.orderState.pending);
         this.setData({
+          checkoutOpen: Boolean(this.orderState.pending),
           transcript: "", deliveryMessage: "", assistOpen: false, contactFocus: "",
           feedback: this.orderState.pending ? "还有一笔订单待确认。" : "",
         });
@@ -267,7 +301,7 @@ Page({
       } else if (error.status === 409) {
         feedback = `暂未确认。${error.message}，请联系店家核对。`;
       }
-      if (!this.unloaded) this.setData({ feedback });
+      if (!this.unloaded) this.setData({ checkoutOpen: Boolean(feedback), feedback });
     } finally {
       if (!this.unloaded) {
         this.setData({ sending: false });

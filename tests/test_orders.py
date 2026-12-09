@@ -96,6 +96,7 @@ class OrdersTest(unittest.TestCase):
             "note": "测试少辣",
             "contact": CONTACT,
         }
+        self.assertEqual(self.request("/api/orders", {**body, "items": []})[0], 422)
         self.assertEqual(self.request("/api/orders", {**body, "contact": None})[0], 422)
         for field, invalid in [("name", " "), ("phone", "abc"), ("address", " ")]:
             self.assertEqual(self.request("/api/orders", {**body, "contact": {**CONTACT, field: invalid}})[0], 422)

@@ -7,6 +7,7 @@ ASSETS = (
     ('<script defer src="../wechat/miniprogram/services/delivery.js"></script>',
      "script", "wechat/miniprogram/services/delivery.js"),
     ('<script defer src="assets/shared.js"></script>', "script", "web/assets/shared.js"),
+    ('<script defer src="assets/demo.js"></script>', "script", "web/assets/demo.js"),
     ('<script defer src="assets/order.js"></script>', "script", "web/assets/order.js"),
 )
 

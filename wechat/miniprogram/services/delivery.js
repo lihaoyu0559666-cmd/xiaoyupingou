@@ -93,7 +93,9 @@
 
   function resolveAttempt(stored, requestId, latest) {
     if (!stored.pending || stored.pending.request_id !== requestId) return null;
-    return { ...stored, pending: null, latest: latest || stored.latest };
+    const next = { ...stored, pending: null, latest: latest || stored.latest };
+    if (latest) next.lastContact = stored.pending.contact;
+    return next;
   }
 
   const api = { fields, sample, validateContact, fillDeliveryFields, resolveAttempt };

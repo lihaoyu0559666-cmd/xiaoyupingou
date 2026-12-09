@@ -35,46 +35,64 @@
     </view>
   </view>
 
-  <view class="receipt">
-    <view class="section-title basket-title">下单明细</view>
-    <view wx:if="{{!lines.length}}" class="muted">{{pending ? '已保留这次提交。' : '请先选择菜品。'}}</view>
-    <view wx:for="{{lines}}" wx:key="id" class="basket-line between">
-      <text>{{item.name}} × {{item.quantity}}</text>
-      <text>{{item.subtotal}}</text>
-    </view>
-    <view class="delivery-section">
-      <view class="between delivery-heading">
-        <text class="section-title">收货信息</text><text class="muted">三项必填</text>
-      </view>
-      <button class="assist-toggle" bindtap="toggleDeliveryAssist" disabled="{{sending || pending}}">{{assistOpen ? '收起收货信息整理' : '整理收货信息'}}</button>
-      <view wx:if="{{assistOpen}}" class="delivery-assist">
-        <view class="muted">可直接输入、粘贴，或用输入法的语音键录入。</view>
-        <textarea class="note transcript" aria-label="收货信息原文" value="{{transcript}}" maxlength="1000" bindinput="changeTranscript" disabled="{{sending || pending}}" placeholder="例如：姓名林小满，电话13800001234，地址杭州市西湖区示例路18号" />
-        <button class="primary" bindtap="organizeDelivery" disabled="{{sending || pending}}">整理并填入</button>
-        <view wx:if="{{deliveryMessage}}" class="muted delivery-message">{{deliveryMessage}}</view>
-      </view>
-      <view class="delivery-grid">
-        <view>
-          <view class="note-label">收货人姓名</view>
-          <input aria-label="收货人姓名" class="contact-input" value="{{contact.name}}" data-field="name" maxlength="40" bindinput="changeContact" disabled="{{sending || pending}}" focus="{{contactFocus === 'name'}}" placeholder="姓名" />
-        </view>
-        <view>
-          <view class="note-label">联系电话</view>
-          <input aria-label="联系电话" class="contact-input" value="{{contact.phone}}" data-field="phone" maxlength="40" bindinput="changeContact" disabled="{{sending || pending}}" focus="{{contactFocus === 'phone'}}" placeholder="手机或座机" />
-        </view>
-      </view>
-      <view class="note-label">详细地址</view>
-      <textarea aria-label="详细地址" class="note" value="{{contact.address}}" data-field="address" maxlength="200" bindinput="changeContact" disabled="{{sending || pending}}" focus="{{contactFocus === 'address'}}" placeholder="小区、楼栋和门牌号" />
-    </view>
-    <view class="note-label">备注 <text class="muted">选填</text></view>
-    <textarea aria-label="备注" class="note" value="{{note}}" maxlength="200" bindinput="changeNote" disabled="{{sending || pending}}" placeholder="例：少辣" />
-    <view class="total between">
-      <text>合计</text>
-      <text class="amount">{{total}}</text>
-    </view>
-    <button class="primary" loading="{{sending}}" disabled="{{sending || !(pending || lines.length)}}" bindtap="submitOrder">
-      {{sending ? '正在确认…' : pending ? '重试确认同一单' : '提交测试订单'}}
+  <view class="checkout-dock">
+    <button bindtap="openCheckout">下单明细</button>
+    <text class="dock-total">{{total}}</text>
+    <button class="primary" disabled="{{sending || !(pending || lines.length)}}" bindtap="beginCheckout">
+      {{sending ? '正在确认…' : pending ? '确认待处理订单' : canSubmitDirect ? '提交测试订单' : '去下单'}}
     </button>
-    <view wx:if="{{feedback}}" class="feedback" aria-live="polite">{{feedback}}</view>
+  </view>
+
+  <view wx:if="{{checkoutOpen}}" class="checkout-mask" bindtap="closeCheckout" catchtouchmove="ignoreTouchMove"></view>
+  <view wx:if="{{checkoutOpen}}" class="receipt checkout-sheet">
+    <view class="checkout-heading">
+      <text class="section-title">下单明细</text>
+      <button bindtap="closeCheckout">收起</button>
+    </view>
+    <scroll-view class="checkout-scroll" scroll-y>
+      <view wx:if="{{!lines.length}}" class="muted">{{pending ? '已保留这次提交。' : '请先选择菜品。'}}</view>
+      <view wx:for="{{lines}}" wx:key="id" class="basket-line">
+        <view><view>{{item.name}}</view><text class="muted">{{item.subtotal}}</text></view>
+        <view class="stepper">
+          <button aria-label="减少{{item.name}}" data-id="{{item.id}}" data-delta="-1" disabled="{{sending || pending}}" bindtap="changeQuantity">−</button>
+          <text>{{item.quantity}}</text>
+          <button aria-label="增加{{item.name}}" data-id="{{item.id}}" data-delta="1" disabled="{{sending || pending || item.quantity === 20}}" bindtap="changeQuantity">+</button>
+        </view>
+      </view>
+      <view class="delivery-section">
+        <view class="between delivery-heading">
+          <text class="section-title">收货信息</text><text class="muted">三项必填</text>
+        </view>
+        <button class="assist-toggle" bindtap="toggleDeliveryAssist" disabled="{{sending || pending}}">{{assistOpen ? '收起收货信息整理' : '整理收货信息'}}</button>
+        <view wx:if="{{assistOpen}}" class="delivery-assist">
+          <view class="muted">可直接输入、粘贴，或用输入法的语音键录入。</view>
+          <textarea class="note transcript" aria-label="收货信息原文" value="{{transcript}}" maxlength="1000" bindinput="changeTranscript" disabled="{{sending || pending}}" fixed placeholder="例如：姓名林小满，电话13800001234，地址杭州市西湖区示例路18号" />
+          <button class="primary" bindtap="organizeDelivery" disabled="{{sending || pending}}">整理并填入</button>
+          <view wx:if="{{deliveryMessage}}" class="muted delivery-message">{{deliveryMessage}}</view>
+        </view>
+        <view class="delivery-grid">
+          <view>
+            <view class="note-label">收货人姓名</view>
+            <input aria-label="收货人姓名" class="contact-input" value="{{contact.name}}" data-field="name" maxlength="40" bindinput="changeContact" disabled="{{sending || pending}}" focus="{{contactFocus === 'name'}}" placeholder="姓名" />
+          </view>
+          <view>
+            <view class="note-label">联系电话</view>
+            <input aria-label="联系电话" class="contact-input" value="{{contact.phone}}" data-field="phone" maxlength="40" bindinput="changeContact" disabled="{{sending || pending}}" focus="{{contactFocus === 'phone'}}" placeholder="手机或座机" />
+          </view>
+        </view>
+        <view class="note-label">详细地址</view>
+        <textarea aria-label="详细地址" class="note" value="{{contact.address}}" data-field="address" maxlength="200" bindinput="changeContact" disabled="{{sending || pending}}" focus="{{contactFocus === 'address'}}" fixed placeholder="小区、楼栋和门牌号" />
+      </view>
+      <view class="note-label">备注 <text class="muted">选填</text></view>
+      <textarea aria-label="备注" class="note" value="{{note}}" maxlength="200" bindinput="changeNote" disabled="{{sending || pending}}" fixed placeholder="例：少辣" />
+      <view class="total between">
+        <text>合计</text>
+        <text class="amount">{{total}}</text>
+      </view>
+      <button class="primary" loading="{{sending}}" disabled="{{sending || !(pending || lines.length)}}" bindtap="submitOrder">
+        {{sending ? '正在确认…' : pending ? '重试确认同一单' : '提交测试订单'}}
+      </button>
+      <view wx:if="{{feedback}}" class="feedback" aria-live="polite">{{feedback}}</view>
+    </scroll-view>
   </view>
 </view>

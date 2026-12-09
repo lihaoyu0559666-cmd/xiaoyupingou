@@ -2,7 +2,7 @@
 <html lang="zh-CN">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>顾客点餐 · 小宇拼购</title>
   <style>
 :root {
@@ -96,6 +96,10 @@ h3 { font-size: 1.02rem; }
 .receipt h2 { margin-bottom: .8rem; }
 .basket-lines { display: grid; gap: .3rem; }
 .basket-lines li { display: flex; justify-content: space-between; gap: .5rem; font-size: .94rem; }
+.checkout .basket-lines li { align-items: center; }
+.basket-item { display: grid; }
+.basket-item span { color: var(--muted); }
+#close-details { display: none; }
 .receipt label { display: block; margin: 1.15rem 0 .35rem; font-size: .9rem; font-weight: 650; }
 .receipt label span { font-weight: 400; margin-left: .35rem; }
 textarea, .checkout input {
@@ -161,10 +165,79 @@ textarea:read-only, .checkout input:read-only { background: #ebeee8; }
 .order-contact dt { color: var(--muted); }
 .order-contact dd { margin: 0; overflow-wrap: anywhere; white-space: pre-wrap; }
 .actions { display: flex; flex-wrap: wrap; gap: .5rem; }
+.demo-roles { display: flex; gap: .4rem; margin-bottom: 1.25rem; }
+.demo-roles a {
+  display: flex;
+  align-items: center;
+  gap: .4rem;
+  min-height: 44px;
+  padding: .45rem .8rem;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  color: var(--accent-hover);
+  background: var(--surface);
+  text-decoration: none;
+  font-weight: 650;
+}
+.demo-roles a[aria-current="page"] { background: var(--accent); color: #fff; border-color: var(--accent); }
+.demo-roles a:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
+#demo-pending-count { padding-inline: .35em; border-radius: 6px; color: var(--warning); background: var(--warning-light); }
+.demo-desk-orders { display: grid; gap: .75rem; max-width: 40rem; }
+
+.mobile-basket {
+  position: fixed;
+  inset: auto 0 0;
+  z-index: 1;
+  padding-block: .65rem calc(.65rem + env(safe-area-inset-bottom));
+  background: var(--surface);
+  border-top: 1px solid var(--line);
+}
+.basket-bar { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: .5rem; align-items: center; }
+.basket-bar strong { text-align: center; }
+.basket-bar button { padding-inline: .55rem; }
+.checkout-sheet {
+  position: fixed;
+  inset: auto 0 0;
+  width: 100%;
+  max-width: none;
+  max-height: 90vh;
+  max-height: 90dvh;
+  margin: 0;
+  border: 1px solid var(--line);
+  border-radius: 18px 18px 0 0;
+  padding: 0 1rem;
+  background: var(--surface);
+  color: var(--ink);
+  overscroll-behavior: contain;
+}
+.checkout-sheet::backdrop { background: rgb(24 43 34 / 48%); }
+.checkout-sheet .checkout { padding: 0; border: 0; border-radius: 0; }
+.checkout-sheet .basket-heading {
+  position: sticky;
+  top: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: .5rem;
+  padding-block: .55rem;
+  background: var(--surface);
+}
+.checkout-sheet .basket-heading h2 { margin: 0; }
+.checkout-sheet #close-details { display: block; }
+.checkout-sheet .checkout-actions {
+  position: sticky;
+  bottom: 0;
+  padding-block: .4rem calc(.6rem + env(safe-area-inset-bottom));
+  background: var(--surface);
+}
+.checkout-sheet .total { margin-top: 0; }
+.checkout-actions .notice { margin: 0 0 .55rem; }
 
 @media (max-width: 740px) {
   .shell { width: calc(100% - 2rem); }
   main { padding-top: 1.65rem; }
+  .customer-page main { padding-bottom: calc(5.5rem + env(safe-area-inset-bottom)); }
+  #desktop-basket { display: none; }
   h1 { font-size: 1.8rem; }
   .customer-page .intro h1 { font-size: 2rem; }
   .intro { margin-bottom: 1.45rem; }
@@ -191,69 +264,98 @@ textarea:read-only, .checkout input:read-only { background: #ebeee8; }
     </div>
   </header>
   <main class="shell">
-    <div class="intro">
-      <h1>选菜，送到家</h1>
-      <p id="page-description">选好菜品，填写收货信息后提交订单。</p>
-      <a id="connected-order-link" class="connected-order-link" href="/order" hidden>打开联调点餐页</a>
-    </div>
-    <section id="tracking" class="receipt tracking" aria-labelledby="tracking-title" hidden>
-      <div class="tracking-header">
-        <h2 id="tracking-title">最近一单</h2>
-        <span id="order-number" class="order-number"></span>
+    <nav id="demo-roles" class="demo-roles" aria-label="演示角色" hidden>
+      <a href="#order" id="demo-customer-role">顾客点餐</a>
+      <a href="#staff" id="demo-staff-role">派送演示 <span id="demo-pending-count" hidden></span></a>
+    </nav>
+    <div id="customer-view">
+      <div class="intro">
+        <h1>选菜，送到家</h1>
+        <p id="page-description">选好菜品，填写收货信息后提交订单。</p>
+        <a id="connected-order-link" class="connected-order-link" href="/order" hidden>打开联调点餐页</a>
       </div>
-      <div role="status">
-        <p id="order-status" class="order-status"></p>
-        <p id="tracking-detail" class="muted"></p>
-        <p id="poll-message" class="muted" hidden></p>
-      </div>
-    </section>
-    <div class="checkout-layout">
-      <section aria-label="测试菜品" class="menu-panel">
-        <div class="menu-heading"><h2>菜品</h2><span>单价 / 数量</span></div>
-        <p id="menu-message" class="muted" role="status">正在读取菜单…</p>
-        <button id="reload-menu" type="button" hidden>重试读取菜单</button>
-        <ul id="menu" class="menu-list"></ul>
+      <section id="tracking" class="receipt tracking" aria-labelledby="tracking-title" hidden>
+        <div class="tracking-header">
+          <h2 id="tracking-title">最近一单</h2>
+          <span id="order-number" class="order-number"></span>
+        </div>
+        <div role="status">
+          <p id="order-status" class="order-status"></p>
+          <p id="tracking-detail" class="muted"></p>
+          <p id="poll-message" class="muted" hidden></p>
+        </div>
       </section>
-      <form id="basket" class="receipt checkout" novalidate>
-        <h2>下单明细</h2>
-        <p id="basket-empty" class="muted">请先选择菜品。</p>
-        <ul id="basket-lines" class="basket-lines"></ul>
-        <fieldset id="contact-fields" class="delivery-fields">
-          <legend>收货信息 <span>三项必填</span></legend>
-          <details class="delivery-assist" id="delivery-assist">
-            <summary>整理收货信息</summary>
-            <label for="delivery-text">收货信息原文</label>
-            <textarea id="delivery-text" maxlength="1000" rows="3" aria-describedby="delivery-help" placeholder="例如：姓名林小满，电话13800001234，地址杭州市西湖区示例路18号"></textarea>
-            <p id="delivery-help" class="muted">可直接输入、粘贴，或用输入法的语音键录入。</p>
-            <div class="assist-actions">
-              <button id="sample" type="button" hidden>使用示例</button>
-              <button id="organize" class="primary" type="button">整理并填入</button>
+      <div class="checkout-layout">
+        <section aria-label="测试菜品" class="menu-panel">
+          <div class="menu-heading"><h2>菜品</h2><span>单价 / 数量</span></div>
+          <p id="menu-message" class="muted" role="status">正在读取菜单…</p>
+          <button id="reload-menu" type="button" hidden>重试读取菜单</button>
+          <ul id="menu" class="menu-list"></ul>
+        </section>
+        <div id="desktop-basket">
+          <form id="basket" class="receipt checkout" novalidate>
+            <div class="basket-heading">
+              <h2>下单明细</h2>
+              <button id="close-details" type="button" autofocus>收起</button>
             </div>
-            <p id="delivery-status" class="notice" role="status" hidden></p>
-          </details>
-          <div class="contact-grid">
-            <div>
-              <label for="name">收货人姓名</label>
-              <input id="name" name="name" autocomplete="shipping name" required maxlength="40" placeholder="姓名">
+            <p id="basket-empty" class="muted">请先选择菜品。</p>
+            <ul id="basket-lines" class="basket-lines"></ul>
+            <fieldset id="contact-fields" class="delivery-fields">
+              <legend>收货信息 <span>三项必填</span></legend>
+              <details class="delivery-assist" id="delivery-assist">
+                <summary>整理收货信息</summary>
+                <label for="delivery-text">收货信息原文</label>
+                <textarea id="delivery-text" maxlength="1000" rows="3" aria-describedby="delivery-help" placeholder="例如：姓名林小满，电话13800001234，地址杭州市西湖区示例路18号"></textarea>
+                <p id="delivery-help" class="muted">可直接输入、粘贴，或用输入法的语音键录入。</p>
+                <div class="assist-actions">
+                  <button id="sample" type="button" hidden>使用示例</button>
+                  <button id="organize" class="primary" type="button">整理并填入</button>
+                </div>
+                <p id="delivery-status" class="notice" role="status" hidden></p>
+              </details>
+              <div class="contact-grid">
+                <div>
+                  <label for="name">收货人姓名</label>
+                  <input id="name" name="name" autocomplete="shipping name" required maxlength="40" placeholder="姓名">
+                </div>
+                <div>
+                  <label for="phone">联系电话</label>
+                  <input id="phone" name="phone" type="tel" autocomplete="shipping tel" required maxlength="40" placeholder="手机或座机">
+                </div>
+                <div class="address-field">
+                  <label for="address">详细地址</label>
+                  <textarea id="address" name="address" autocomplete="shipping street-address" required maxlength="200" rows="2" placeholder="小区、楼栋和门牌号"></textarea>
+                </div>
+              </div>
+            </fieldset>
+            <label for="note">备注 <span class="muted">选填</span></label>
+            <textarea id="note" maxlength="200" rows="2" placeholder="例：少辣"></textarea>
+            <div class="checkout-actions">
+              <div class="total"><span>合计</span><strong id="total">¥0.00</strong></div>
+              <p id="submit-message" class="notice" role="status" hidden></p>
+              <button class="primary submit" id="submit" type="submit" disabled>提交测试订单</button>
+              <button class="primary submit" id="retry" type="submit" hidden>重试确认同一单</button>
             </div>
-            <div>
-              <label for="phone">联系电话</label>
-              <input id="phone" name="phone" type="tel" autocomplete="shipping tel" required maxlength="40" placeholder="手机或座机">
-            </div>
-            <div class="address-field">
-              <label for="address">详细地址</label>
-              <textarea id="address" name="address" autocomplete="shipping street-address" required maxlength="200" rows="2" placeholder="小区、楼栋和门牌号"></textarea>
-            </div>
-          </div>
-        </fieldset>
-        <label for="note">备注 <span class="muted">选填</span></label>
-        <textarea id="note" maxlength="200" rows="2" placeholder="例：少辣"></textarea>
-        <div class="total"><span>合计</span><strong id="total">¥0.00</strong></div>
-        <button class="primary submit" id="submit" type="submit" disabled>提交测试订单</button>
-        <button class="primary submit" id="retry" type="submit" hidden>重试确认同一单</button>
-        <p id="submit-message" class="notice" role="status" hidden></p>
-      </form>
+          </form>
+        </div>
+      </div>
+      <div id="mobile-basket" class="mobile-basket" hidden>
+        <div class="shell basket-bar">
+          <button id="open-details" type="button" aria-haspopup="dialog">下单明细</button>
+          <strong id="mobile-total">¥0.00</strong>
+          <button id="mobile-submit" class="primary" type="button" disabled>去下单</button>
+        </div>
+      </div>
+      <dialog id="checkout-sheet" class="checkout-sheet" aria-label="下单明细"></dialog>
     </div>
+    <section id="demo-desk" aria-labelledby="demo-desk-title" hidden>
+      <div class="intro">
+        <h1 id="demo-desk-title">派送工作台演示</h1>
+        <p>接单后，切回顾客页即可看到进度。也可在同一浏览器的两个标签页同时查看。</p>
+      </div>
+      <p id="demo-desk-alert" class="queue-alert" role="status" hidden></p>
+      <div id="demo-desk-orders" class="demo-desk-orders"></div>
+    </section>
   </main>
 <script>
 (function () {
@@ -351,7 +453,9 @@ textarea:read-only, .checkout input:read-only { background: #ebeee8; }
 
   function resolveAttempt(stored, requestId, latest) {
     if (!stored.pending || stored.pending.request_id !== requestId) return null;
-    return { ...stored, pending: null, latest: latest || stored.latest };
+    const next = { ...stored, pending: null, latest: latest || stored.latest };
+    if (latest) next.lastContact = stored.pending.contact;
+    return next;
   }
 
   const api = { fields, sample, validateContact, fillDeliveryFields, resolveAttempt };
@@ -403,11 +507,128 @@ textarea:read-only, .checkout input:read-only { background: #ebeee8; }
 </script>
 <script>
 (function () {
+  const { money, node, message } = globalThis.TakeoutUI;
+  const storageKey = "xiaoyupingou-demo-orders-v1";
+  const labels = { pending: "待接单", accepted: "已接单", rejected: "已拒单", completed: "已送达" };
+  const actions = {
+    pending: [["accepted", "接单"], ["rejected", "拒单"]],
+    accepted: [["completed", "标记送达"]],
+  };
+
+  function start(onOrders) {
+    const byId = id => document.getElementById(id);
+    const desk = byId("demo-desk");
+    const alert = byId("demo-desk-alert");
+    const list = byId("demo-desk-orders");
+    const count = byId("demo-pending-count");
+    let orders = [];
+
+    function read() {
+      try {
+        const saved = JSON.parse(localStorage.getItem(storageKey));
+        if (Array.isArray(saved)) orders = saved;
+      } catch {
+        // A private browsing configuration may limit the demo to this tab.
+      }
+      return orders;
+    }
+
+    function render() {
+      const pending = orders.filter(order => order.status === "pending").length;
+      count.textContent = pending;
+      count.hidden = pending === 0;
+      message(alert, pending ? `收到 ${pending} 笔待接单的演示订单` : "", "warning");
+      list.replaceChildren(...(orders.length ? orders.map(ticket) : [node("p", "等待顾客提交演示订单。", "empty-panel")]));
+      onOrders(orders);
+    }
+
+    function save(next) {
+      orders = next;
+      try {
+        localStorage.setItem(storageKey, JSON.stringify(next));
+      } catch {
+        // The two roles are still usable in this tab.
+      }
+      render();
+    }
+
+    function ticket(order) {
+      const card = node("article", undefined, "staff-order");
+      card.dataset.state = order.status;
+      const header = node("div", undefined, "staff-order-header");
+      header.append(node("h2", order.order_number), node("span", labels[order.status], "status-label"));
+      const lines = node("ul", undefined, "basket-lines");
+      for (const line of order.lines) lines.append(node("li", `${line.name} × ${line.quantity}`));
+      const footer = node("div", undefined, "staff-order-footer");
+      footer.append(node("strong", money(order.total_cents)));
+      const controls = node("div", undefined, "actions");
+      for (const [status, label] of actions[order.status] || []) {
+        const button = node("button", label, status === "rejected" ? "reject" : "primary");
+        button.type = "button";
+        button.addEventListener("click", () => {
+          const current = read();
+          const target = current.find(item => item.order_number === order.order_number);
+          if (actions[target?.status]?.some(([allowed]) => allowed === status)) {
+            save(current.map(item => item === target ? { ...item, status } : item));
+          } else {
+            render();
+          }
+        });
+        controls.append(button);
+      }
+      footer.append(controls);
+      card.append(header, lines, footer);
+      return card;
+    }
+
+    function switchRole() {
+      const staff = location.hash === "#staff";
+      desk.hidden = !staff;
+      byId("customer-view").hidden = staff;
+      byId("demo-staff-role").setAttribute("aria-current", staff ? "page" : "false");
+      byId("demo-customer-role").setAttribute("aria-current", staff ? "false" : "page");
+      byId("page-mode").textContent = staff ? "派送演示" : "顾客演示";
+    }
+
+    byId("demo-roles").hidden = false;
+    switchRole();
+    read();
+    render();
+    window.addEventListener("hashchange", switchRole);
+    window.addEventListener("storage", event => {
+      if (event.key === storageKey || event.key === null) {
+        orders = [];
+        read();
+        render();
+      }
+    });
+
+    return {
+      create(lines, total_cents) {
+        const bytes = crypto.getRandomValues(new Uint8Array(6));
+        const code = Array.from(bytes, byte => byte.toString(16).padStart(2, "0")).join("").toUpperCase();
+        const order = { order_number: `DEMO-${code}`, total_cents, status: "pending", lines };
+        save([order, ...read()].slice(0, 24));
+        return order;
+      },
+    };
+  }
+
+  globalThis.TakeoutDemo = { start };
+}());
+</script>
+<script>
+(function () {
   const { api, json, message, money, node } = globalThis.TakeoutUI;
   const delivery = globalThis.DeliveryForm;
 
   const storageKey = "xiaozhao-customer-v1";
   const byId = id => document.getElementById(id);
+  const basket = byId("basket");
+  const sheet = byId("checkout-sheet");
+  const mobile = matchMedia("(max-width: 740px)");
+  const mobileSubmit = byId("mobile-submit");
+  const feedback = byId("submit-message");
   const note = byId("note");
   const transcript = byId("delivery-text");
   const contactFields = Object.fromEntries(Object.keys(delivery.fields).map(key => [key, byId(key)]));
@@ -423,7 +644,7 @@ textarea:read-only, .checkout input:read-only { background: #ebeee8; }
   const menuRows = [];
   let sending = false;
   let polling = false;
-  let demoCount = 0;
+  let demo;
   let state = emptyState();
   try {
     if (!preview) state = readSaved();
@@ -455,6 +676,28 @@ textarea:read-only, .checkout input:read-only { background: #ebeee8; }
     }
   }
 
+  function openDetails() {
+    if (mobile.matches && !sheet.open) sheet.showModal();
+  }
+
+  function placeBasket() {
+    byId("mobile-basket").hidden = !mobile.matches;
+    if (!mobile.matches && sheet.open) sheet.close();
+    (mobile.matches ? sheet : byId("desktop-basket")).append(basket);
+  }
+
+  function canSkipDetails() {
+    return Boolean(state.lastContact && delivery.validateContact(readContact()).contact);
+  }
+
+  mobile.addEventListener("change", placeBasket);
+  byId("open-details").addEventListener("click", openDetails);
+  byId("close-details").addEventListener("click", () => sheet.close());
+  mobileSubmit.addEventListener("click", () => {
+    if (state.pending || !canSkipDetails()) openDetails();
+    else basket.requestSubmit();
+  });
+
   function restorePending() {
     cart.clear();
     for (const { menu_id, quantity } of state.pending?.items || []) cart.set(menu_id, quantity);
@@ -463,7 +706,11 @@ textarea:read-only, .checkout input:read-only { background: #ebeee8; }
   }
 
   for (const input of Object.values(contactFields)) {
-    input.addEventListener("input", () => input.removeAttribute("aria-invalid"));
+    input.addEventListener("input", () => {
+      if (input.getAttribute("aria-invalid") === "true") message(feedback, "");
+      input.removeAttribute("aria-invalid");
+      updateMobileSubmit();
+    });
   }
 
   function updateAssist() {
@@ -481,17 +728,17 @@ textarea:read-only, .checkout input:read-only { background: #ebeee8; }
       return;
     }
     const organized = delivery.fillDeliveryFields(readContact(), transcript.value);
+    if (basket.querySelector('[aria-invalid="true"]')) message(feedback, "");
     showContact(organized.contact);
+    updateMobileSubmit();
     message(byId("delivery-status"), organized.message);
   });
 
   if (preview) {
     byId("page-mode").textContent = "静态演示";
-    byId("page-description").textContent = standalonePreview
-      ? "选菜后可使用示例收货信息，生成只显示在本页的演示单。"
-      : "演示单只在本页显示。要让派送工作台收到订单，请在联调点餐页提交。";
+    byId("page-description").textContent = "请使用示例收货信息。下单后切换到派送演示，即可看见接单消息。";
     byId("connected-order-link").hidden = standalonePreview;
-    byId("submit").textContent = "生成演示订单";
+    byId("submit").textContent = "发送演示订单";
     byId("sample").hidden = false;
     byId("sample").addEventListener("click", () => {
       transcript.value = delivery.sample;
@@ -499,10 +746,7 @@ textarea:read-only, .checkout input:read-only { background: #ebeee8; }
     });
   }
 
-  function addMenuRow(item) {
-    const row = node("li", undefined, "menu-row");
-    const info = node("div");
-    info.append(node("h3", item.name), node("p", item.description, "muted"));
+  function makeStepper(item) {
     const stepper = node("div", undefined, "stepper");
     const minus = node("button", "−");
     const plus = node("button", "+");
@@ -512,11 +756,27 @@ textarea:read-only, .checkout input:read-only { background: #ebeee8; }
     const quantity = node("output", "0");
     quantity.setAttribute("aria-label", `${item.name}数量`);
     stepper.append(minus, quantity, plus);
-    row.append(info, node("span", money(item.price_cents), "menu-price"), stepper);
-    byId("menu").append(row);
     minus.addEventListener("click", () => changeQuantity(item.id, -1));
     plus.addEventListener("click", () => changeQuantity(item.id, 1));
-    menuRows.push({ item, minus, plus, quantity });
+    return { stepper, minus, plus, quantity };
+  }
+
+  function addMenuRow(item) {
+    const row = node("li", undefined, "menu-row");
+    const info = node("div");
+    info.append(node("h3", item.name), node("p", item.description, "muted"));
+    const menuControl = makeStepper(item);
+    row.append(info, node("span", money(item.price_cents), "menu-price"), menuControl.stepper);
+    byId("menu").append(row);
+
+    const basketControl = makeStepper(item);
+    const line = node("li");
+    const price = node("span");
+    const details = node("div", undefined, "basket-item");
+    details.append(node("strong", item.name), price);
+    line.append(details, basketControl.stepper);
+    byId("basket-lines").append(line);
+    menuRows.push({ item, controls: [menuControl, basketControl], line, price });
   }
 
   function changeQuantity(id, delta) {
@@ -524,31 +784,38 @@ textarea:read-only, .checkout input:read-only { background: #ebeee8; }
     renderCart();
   }
 
+  function updateMobileSubmit() {
+    mobileSubmit.textContent = sending ? "正在确认…" : state.pending ? "确认待处理订单"
+      : canSkipDetails() ? (preview ? "发送演示订单" : "提交测试订单") : "去下单";
+  }
+
   function renderCart() {
     let total = 0;
-    const lines = [];
+    let hasItems = false;
     const locked = Boolean(state.pending);
-    for (const { item, quantity, minus, plus } of menuRows) {
+    for (const { item, controls, line, price } of menuRows) {
       const count = cart.get(item.id) || 0;
-      quantity.value = count;
-      minus.disabled = locked || count === 0;
-      plus.disabled = locked || count === 20;
-      if (count > 0) {
-        const subtotal = item.price_cents * count;
-        total += subtotal;
-        const line = node("li");
-        line.append(node("span", `${item.name} × ${count}`), node("span", money(subtotal)));
-        lines.push(line);
+      for (const { quantity, minus, plus } of controls) {
+        quantity.value = count;
+        minus.disabled = locked || count === 0;
+        plus.disabled = locked || count === 20;
       }
+      line.hidden = count === 0;
+      const subtotal = item.price_cents * count;
+      price.textContent = money(subtotal);
+      hasItems ||= count > 0;
+      total += subtotal;
     }
-    byId("basket-lines").replaceChildren(...lines);
     const empty = byId("basket-empty");
-    empty.hidden = lines.length > 0;
+    empty.hidden = hasItems;
     empty.textContent = locked ? "已保留这次提交。" : "请先选择菜品。";
     byId("total").textContent = money(total);
+    byId("mobile-total").textContent = money(total);
+    mobileSubmit.disabled = sending || (!locked && !hasItems);
+    updateMobileSubmit();
     note.readOnly = locked;
     byId("submit").hidden = locked;
-    byId("submit").disabled = sending || lines.length === 0;
+    byId("submit").disabled = sending || !hasItems;
     byId("retry").hidden = !locked;
     byId("retry").disabled = sending;
     byId("retry").textContent = sending ? "正在确认…" : "重试确认同一单";
@@ -574,7 +841,6 @@ textarea:read-only, .checkout input:read-only { background: #ebeee8; }
     accepted: "派送员已接单",
     rejected: "派送员已拒单",
     completed: "订单已送达",
-    demo: "演示订单已生成",
   };
 
   function renderTracking() {
@@ -606,15 +872,19 @@ textarea:read-only, .checkout input:read-only { background: #ebeee8; }
     }
   }
 
-  byId("basket").addEventListener("submit", async event => {
+  basket.addEventListener("submit", async event => {
     event.preventDefault();
     if (sending) return;
-    const feedback = byId("submit-message");
     if (!state.pending) {
       const items = [...cart].filter(([, quantity]) => quantity > 0).map(([menu_id, quantity]) => ({ menu_id, quantity }));
       if (items.length === 0) return;
+      if (mobile.matches && !sheet.open && !canSkipDetails()) {
+        openDetails();
+        return;
+      }
       const checked = delivery.validateContact(readContact());
       if (!checked.contact) {
+        openDetails();
         const input = contactFields[checked.key];
         input.setAttribute("aria-invalid", "true");
         message(feedback, checked.message, "error");
@@ -622,8 +892,10 @@ textarea:read-only, .checkout input:read-only { background: #ebeee8; }
         return;
       }
       if (preview) {
-        const total_cents = previewMenu.reduce((sum, item) => sum + item.price_cents * (cart.get(item.id) || 0), 0);
-        state.latest = { order_number: `DEMO-${String(++demoCount).padStart(4, "0")}`, total_cents, status: "demo" };
+        const selected = previewMenu.filter(item => cart.get(item.id) > 0);
+        const total = selected.reduce((sum, item) => sum + item.price_cents * cart.get(item.id), 0);
+        state.latest = demo.create(selected.map(item => ({ name: item.name, quantity: cart.get(item.id) })), total);
+        state.lastContact = checked.contact;
         resetDraft();
         renderCart();
         renderTracking();
@@ -636,12 +908,14 @@ textarea:read-only, .checkout input:read-only { background: #ebeee8; }
           state = stored;
           restorePending();
           renderCart();
+          openDetails();
           message(feedback, "此浏览器已有一笔待确认订单，请先确认同一单。", "warning");
           return;
         }
         const request_id = Array.from(crypto.getRandomValues(new Uint8Array(32)), byte => byte.toString(16).padStart(2, "0")).join("");
         save({ ...stored, pending: { request_id, items, note: note.value, contact: checked.contact } });
       } catch {
+        openDetails();
         message(feedback, "浏览器无法保存下单凭证。请允许本地存储后重试。", "error");
         return;
       }
@@ -660,12 +934,14 @@ textarea:read-only, .checkout input:read-only { background: #ebeee8; }
       resetDraft();
       if (state.pending) {
         restorePending();
+        openDetails();
         message(feedback, "还有一笔订单待确认。", "warning");
       }
       message(byId("poll-message"), "");
       renderTracking();
       byId("tracking").scrollIntoView({ block: "nearest" });
     } catch (error) {
+      openDetails();
       if (error.status === 422) {
         try {
           const stored = readSaved();
@@ -696,16 +972,27 @@ textarea:read-only, .checkout input:read-only { background: #ebeee8; }
     cart.clear();
     note.value = "";
     transcript.value = "";
-    showContact(null);
+    showContact(state.lastContact);
+    if (sheet.open) sheet.close();
     byId("delivery-assist").open = false;
-    message(byId("submit-message"), "");
+    message(feedback, "");
     message(byId("delivery-status"), "");
   }
 
   if (state.pending) {
     restorePending();
-    message(byId("submit-message"), "暂未确认。可重试确认同一单。", "warning");
+    message(feedback, "暂未确认。可重试确认同一单。", "warning");
+  } else showContact(state.lastContact);
+  if (preview) {
+    demo = globalThis.TakeoutDemo.start(orders => {
+      const current = orders.find(order => order.order_number === state.latest?.order_number);
+      if (current) {
+        state.latest = current;
+        renderTracking();
+      }
+    });
   }
+  placeBasket();
   byId("reload-menu").addEventListener("click", loadMenu);
   renderCart();
   renderTracking();

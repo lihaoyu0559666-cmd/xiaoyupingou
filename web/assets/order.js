@@ -4,6 +4,11 @@
 
   const storageKey = "xiaozhao-customer-v1";
   const byId = id => document.getElementById(id);
+  const basket = byId("basket");
+  const sheet = byId("checkout-sheet");
+  const mobile = matchMedia("(max-width: 740px)");
+  const mobileSubmit = byId("mobile-submit");
+  const feedback = byId("submit-message");
   const note = byId("note");
   const transcript = byId("delivery-text");
   const contactFields = Object.fromEntries(Object.keys(delivery.fields).map(key => [key, byId(key)]));
@@ -19,7 +24,7 @@
   const menuRows = [];
   let sending = false;
   let polling = false;
-  let demoCount = 0;
+  let demo;
   let state = emptyState();
   try {
     if (!preview) state = readSaved();
@@ -51,6 +56,28 @@
     }
   }
 
+  function openDetails() {
+    if (mobile.matches && !sheet.open) sheet.showModal();
+  }
+
+  function placeBasket() {
+    byId("mobile-basket").hidden = !mobile.matches;
+    if (!mobile.matches && sheet.open) sheet.close();
+    (mobile.matches ? sheet : byId("desktop-basket")).append(basket);
+  }
+
+  function canSkipDetails() {
+    return Boolean(state.lastContact && delivery.validateContact(readContact()).contact);
+  }
+
+  mobile.addEventListener("change", placeBasket);
+  byId("open-details").addEventListener("click", openDetails);
+  byId("close-details").addEventListener("click", () => sheet.close());
+  mobileSubmit.addEventListener("click", () => {
+    if (state.pending || !canSkipDetails()) openDetails();
+    else basket.requestSubmit();
+  });
+
   function restorePending() {
     cart.clear();
     for (const { menu_id, quantity } of state.pending?.items || []) cart.set(menu_id, quantity);
@@ -59,7 +86,11 @@
   }
 
   for (const input of Object.values(contactFields)) {
-    input.addEventListener("input", () => input.removeAttribute("aria-invalid"));
+    input.addEventListener("input", () => {
+      if (input.getAttribute("aria-invalid") === "true") message(feedback, "");
+      input.removeAttribute("aria-invalid");
+      updateMobileSubmit();
+    });
   }
 
   function updateAssist() {
@@ -77,17 +108,17 @@
       return;
     }
     const organized = delivery.fillDeliveryFields(readContact(), transcript.value);
+    if (basket.querySelector('[aria-invalid="true"]')) message(feedback, "");
     showContact(organized.contact);
+    updateMobileSubmit();
     message(byId("delivery-status"), organized.message);
   });
 
   if (preview) {
     byId("page-mode").textContent = "静态演示";
-    byId("page-description").textContent = standalonePreview
-      ? "选菜后可使用示例收货信息，生成只显示在本页的演示单。"
-      : "演示单只在本页显示。要让派送工作台收到订单，请在联调点餐页提交。";
+    byId("page-description").textContent = "请使用示例收货信息。下单后切换到派送演示，即可看见接单消息。";
     byId("connected-order-link").hidden = standalonePreview;
-    byId("submit").textContent = "生成演示订单";
+    byId("submit").textContent = "发送演示订单";
     byId("sample").hidden = false;
     byId("sample").addEventListener("click", () => {
       transcript.value = delivery.sample;
@@ -95,10 +126,7 @@
     });
   }
 
-  function addMenuRow(item) {
-    const row = node("li", undefined, "menu-row");
-    const info = node("div");
-    info.append(node("h3", item.name), node("p", item.description, "muted"));
+  function makeStepper(item) {
     const stepper = node("div", undefined, "stepper");
     const minus = node("button", "−");
     const plus = node("button", "+");
@@ -108,11 +136,27 @@
     const quantity = node("output", "0");
     quantity.setAttribute("aria-label", `${item.name}数量`);
     stepper.append(minus, quantity, plus);
-    row.append(info, node("span", money(item.price_cents), "menu-price"), stepper);
-    byId("menu").append(row);
     minus.addEventListener("click", () => changeQuantity(item.id, -1));
     plus.addEventListener("click", () => changeQuantity(item.id, 1));
-    menuRows.push({ item, minus, plus, quantity });
+    return { stepper, minus, plus, quantity };
+  }
+
+  function addMenuRow(item) {
+    const row = node("li", undefined, "menu-row");
+    const info = node("div");
+    info.append(node("h3", item.name), node("p", item.description, "muted"));
+    const menuControl = makeStepper(item);
+    row.append(info, node("span", money(item.price_cents), "menu-price"), menuControl.stepper);
+    byId("menu").append(row);
+
+    const basketControl = makeStepper(item);
+    const line = node("li");
+    const price = node("span");
+    const details = node("div", undefined, "basket-item");
+    details.append(node("strong", item.name), price);
+    line.append(details, basketControl.stepper);
+    byId("basket-lines").append(line);
+    menuRows.push({ item, controls: [menuControl, basketControl], line, price });
   }
 
   function changeQuantity(id, delta) {
@@ -120,31 +164,38 @@
     renderCart();
   }
 
+  function updateMobileSubmit() {
+    mobileSubmit.textContent = sending ? "正在确认…" : state.pending ? "确认待处理订单"
+      : canSkipDetails() ? (preview ? "发送演示订单" : "提交测试订单") : "去下单";
+  }
+
   function renderCart() {
     let total = 0;
-    const lines = [];
+    let hasItems = false;
     const locked = Boolean(state.pending);
-    for (const { item, quantity, minus, plus } of menuRows) {
+    for (const { item, controls, line, price } of menuRows) {
       const count = cart.get(item.id) || 0;
-      quantity.value = count;
-      minus.disabled = locked || count === 0;
-      plus.disabled = locked || count === 20;
-      if (count > 0) {
-        const subtotal = item.price_cents * count;
-        total += subtotal;
-        const line = node("li");
-        line.append(node("span", `${item.name} × ${count}`), node("span", money(subtotal)));
-        lines.push(line);
+      for (const { quantity, minus, plus } of controls) {
+        quantity.value = count;
+        minus.disabled = locked || count === 0;
+        plus.disabled = locked || count === 20;
       }
+      line.hidden = count === 0;
+      const subtotal = item.price_cents * count;
+      price.textContent = money(subtotal);
+      hasItems ||= count > 0;
+      total += subtotal;
     }
-    byId("basket-lines").replaceChildren(...lines);
     const empty = byId("basket-empty");
-    empty.hidden = lines.length > 0;
+    empty.hidden = hasItems;
     empty.textContent = locked ? "已保留这次提交。" : "请先选择菜品。";
     byId("total").textContent = money(total);
+    byId("mobile-total").textContent = money(total);
+    mobileSubmit.disabled = sending || (!locked && !hasItems);
+    updateMobileSubmit();
     note.readOnly = locked;
     byId("submit").hidden = locked;
-    byId("submit").disabled = sending || lines.length === 0;
+    byId("submit").disabled = sending || !hasItems;
     byId("retry").hidden = !locked;
     byId("retry").disabled = sending;
     byId("retry").textContent = sending ? "正在确认…" : "重试确认同一单";
@@ -170,7 +221,6 @@
     accepted: "派送员已接单",
     rejected: "派送员已拒单",
     completed: "订单已送达",
-    demo: "演示订单已生成",
   };
 
   function renderTracking() {
@@ -202,15 +252,19 @@
     }
   }
 
-  byId("basket").addEventListener("submit", async event => {
+  basket.addEventListener("submit", async event => {
     event.preventDefault();
     if (sending) return;
-    const feedback = byId("submit-message");
     if (!state.pending) {
       const items = [...cart].filter(([, quantity]) => quantity > 0).map(([menu_id, quantity]) => ({ menu_id, quantity }));
       if (items.length === 0) return;
+      if (mobile.matches && !sheet.open && !canSkipDetails()) {
+        openDetails();
+        return;
+      }
       const checked = delivery.validateContact(readContact());
       if (!checked.contact) {
+        openDetails();
         const input = contactFields[checked.key];
         input.setAttribute("aria-invalid", "true");
         message(feedback, checked.message, "error");
@@ -218,8 +272,10 @@
         return;
       }
       if (preview) {
-        const total_cents = previewMenu.reduce((sum, item) => sum + item.price_cents * (cart.get(item.id) || 0), 0);
-        state.latest = { order_number: `DEMO-${String(++demoCount).padStart(4, "0")}`, total_cents, status: "demo" };
+        const selected = previewMenu.filter(item => cart.get(item.id) > 0);
+        const total = selected.reduce((sum, item) => sum + item.price_cents * cart.get(item.id), 0);
+        state.latest = demo.create(selected.map(item => ({ name: item.name, quantity: cart.get(item.id) })), total);
+        state.lastContact = checked.contact;
         resetDraft();
         renderCart();
         renderTracking();
@@ -232,12 +288,14 @@
           state = stored;
           restorePending();
           renderCart();
+          openDetails();
           message(feedback, "此浏览器已有一笔待确认订单，请先确认同一单。", "warning");
           return;
         }
         const request_id = Array.from(crypto.getRandomValues(new Uint8Array(32)), byte => byte.toString(16).padStart(2, "0")).join("");
         save({ ...stored, pending: { request_id, items, note: note.value, contact: checked.contact } });
       } catch {
+        openDetails();
         message(feedback, "浏览器无法保存下单凭证。请允许本地存储后重试。", "error");
         return;
       }
@@ -256,12 +314,14 @@
       resetDraft();
       if (state.pending) {
         restorePending();
+        openDetails();
         message(feedback, "还有一笔订单待确认。", "warning");
       }
       message(byId("poll-message"), "");
       renderTracking();
       byId("tracking").scrollIntoView({ block: "nearest" });
     } catch (error) {
+      openDetails();
       if (error.status === 422) {
         try {
           const stored = readSaved();
@@ -292,16 +352,27 @@
     cart.clear();
     note.value = "";
     transcript.value = "";
-    showContact(null);
+    showContact(state.lastContact);
+    if (sheet.open) sheet.close();
     byId("delivery-assist").open = false;
-    message(byId("submit-message"), "");
+    message(feedback, "");
     message(byId("delivery-status"), "");
   }
 
   if (state.pending) {
     restorePending();
-    message(byId("submit-message"), "暂未确认。可重试确认同一单。", "warning");
+    message(feedback, "暂未确认。可重试确认同一单。", "warning");
+  } else showContact(state.lastContact);
+  if (preview) {
+    demo = globalThis.TakeoutDemo.start(orders => {
+      const current = orders.find(order => order.order_number === state.latest?.order_number);
+      if (current) {
+        state.latest = current;
+        renderTracking();
+      }
+    });
   }
+  placeBasket();
   byId("reload-menu").addEventListener("click", loadMenu);
   renderCart();
   renderTracking();
