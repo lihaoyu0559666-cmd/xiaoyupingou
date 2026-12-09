@@ -95,7 +95,7 @@
       <button wx:if="{{pending}}" class="primary" loading="{{sending}}" disabled="{{sending}}" bindtap="submitOrder">
         {{sending ? '正在确认…' : '重试确认同一单'}}
       </button>
-      <button wx:else class="primary" disabled="{{sending || !lines.length}}" bindtap="confirmCheckout">确认信息</button>
+      <button wx:else class="primary" disabled="{{sending}}" bindtap="confirmCheckout">确认信息</button>
     </view>
   </view>
 </view>

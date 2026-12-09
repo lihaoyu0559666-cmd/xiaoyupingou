@@ -230,7 +230,7 @@
     byId("submit").hidden = locked;
     byId("submit").disabled = sending || !hasItems;
     confirmButton.hidden = locked;
-    confirmButton.disabled = sending || locked || (mobile.matches && !hasItems);
+    confirmButton.disabled = sending || locked;
     byId("retry").hidden = !locked;
     byId("retry").disabled = sending;
     byId("retry").textContent = sending ? "正在确认…" : "重试确认同一单";

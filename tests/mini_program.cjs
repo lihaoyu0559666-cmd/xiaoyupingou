@@ -71,6 +71,17 @@ async function verify() {
   platform = "devtools";
 
   require("../wechat/miniprogram/pages/order/index.js");
+  const emptyCart = await loadPage();
+  emptyCart.openCheckout();
+  emptyCart.changeTranscript({ detail: { value: delivery.sample } });
+  emptyCart.organizeDelivery();
+  emptyCart.confirmCheckout();
+  assert.equal(emptyCart.data.checkoutOpen, false);
+  assert.equal(emptyCart.data.canSubmitDirect, true);
+  await emptyCart.beginCheckout();
+  await emptyCart.submitOrder();
+  assert.equal(submissions.length, 0);
+  emptyCart.onUnload();
   let page = await loadPage();
   assert.equal(page.data.assistOpen, true);
   page.beginCheckout();

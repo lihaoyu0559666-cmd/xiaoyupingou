@@ -126,7 +126,7 @@ Page({
   },
 
   confirmCheckout() {
-    if (!this.data.checkoutOpen || this.data.sending || this.orderState.pending || !this.data.lines.length) return;
+    if (!this.data.checkoutOpen || this.data.sending || this.orderState.pending) return;
     const contact = this.checkContact();
     if (!contact) return;
     this.confirmedContact = contact;
