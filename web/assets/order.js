@@ -8,6 +8,8 @@
   const sheet = byId("checkout-sheet");
   const mobile = matchMedia("(max-width: 740px)");
   const mobileSubmit = byId("mobile-submit");
+  const checkoutHint = byId("checkout-hint");
+  const submitButton = byId("submit");
   const confirmButton = byId("confirm-details");
   const feedback = byId("submit-message");
   const note = byId("note");
@@ -73,14 +75,14 @@
     return delivery.isConfirmedContact(readContact(), confirmedContact);
   }
 
-  function checkContact() {
-    const checked = delivery.validateContact(readContact());
+  function checkContact({ addressFirst = false, moveFocus = true } = {}) {
+    const checked = delivery.validateContact(readContact(), { addressFirst });
     if (checked.contact) return checked.contact;
     openDetails();
     const input = contactFields[checked.key];
     input.setAttribute("aria-invalid", "true");
     message(feedback, checked.message, "error");
-    input.focus();
+    if (moveFocus) input.focus();
     return null;
   }
 
@@ -105,8 +107,16 @@
   byId("close-details").addEventListener("click", () => sheet.close());
   confirmButton.addEventListener("click", confirmDetails);
   mobileSubmit.addEventListener("click", () => {
-    if (state.pending || !canSkipDetails()) openDetails();
-    else basket.requestSubmit();
+    if (state.pending) {
+      openDetails();
+    } else if (!hasCartItems()) {
+      message(checkoutHint, delivery.emptyCartMessage, "warning");
+    } else if (!canSkipDetails()) {
+      openDetails();
+      checkContact({ addressFirst: true, moveFocus: false });
+    } else {
+      basket.requestSubmit();
+    }
   });
 
   function restorePending() {
@@ -195,16 +205,26 @@
     renderCart();
   }
 
+  function hasCartItems() {
+    return menuRows.some(({ item }) => cart.get(item.id) > 0);
+  }
+
   function updateCheckoutActions() {
     const confirmed = canSkipDetails();
+    const hasItems = hasCartItems();
     if (!confirmed && feedback.dataset.kind === "confirmed") message(feedback, "");
+    if (hasItems) {
+      message(checkoutHint, "");
+      if (feedback.dataset.kind === "empty-cart") message(feedback, "");
+    }
+    mobileSubmit.classList.toggle("awaiting-input", !state.pending && (!hasItems || !delivery.validateContact(readContact()).contact));
     mobileSubmit.textContent = sending ? "正在确认…" : state.pending ? "确认待处理订单"
-      : confirmed ? (preview ? "发送演示订单" : "提交测试订单") : "去下单";
+      : hasItems && confirmed ? (preview ? "发送演示订单" : "提交测试订单") : "去下单";
   }
 
   function renderCart() {
     let total = 0;
-    let hasItems = false;
+    const hasItems = hasCartItems();
     const locked = Boolean(state.pending);
     for (const { item, controls, line, price } of menuRows) {
       const count = cart.get(item.id) || 0;
@@ -216,7 +236,6 @@
       line.hidden = count === 0;
       const subtotal = item.price_cents * count;
       price.textContent = money(subtotal);
-      hasItems ||= count > 0;
       total += subtotal;
     }
     const empty = byId("basket-empty");
@@ -224,11 +243,12 @@
     empty.textContent = locked ? "已保留这次提交。" : "请先选择菜品。";
     byId("total").textContent = money(total);
     byId("mobile-total").textContent = money(total);
-    mobileSubmit.disabled = sending || (!locked && !hasItems);
+    mobileSubmit.disabled = sending;
     updateCheckoutActions();
     note.readOnly = locked;
-    byId("submit").hidden = locked;
-    byId("submit").disabled = sending || !hasItems;
+    submitButton.hidden = locked;
+    submitButton.disabled = sending;
+    submitButton.classList.toggle("awaiting-input", !hasItems);
     confirmButton.hidden = locked;
     confirmButton.disabled = sending || locked;
     byId("retry").hidden = !locked;
@@ -292,7 +312,11 @@
     if (sending) return;
     if (!state.pending) {
       const items = [...cart].filter(([, quantity]) => quantity > 0).map(([menu_id, quantity]) => ({ menu_id, quantity }));
-      if (items.length === 0) return;
+      if (items.length === 0) {
+        if (mobile.matches && sheet.open) confirmDetails();
+        else message(mobile.matches ? checkoutHint : feedback, delivery.emptyCartMessage, mobile.matches ? "warning" : "empty-cart");
+        return;
+      }
       if (mobile.matches && sheet.open) {
         confirmDetails();
         return;

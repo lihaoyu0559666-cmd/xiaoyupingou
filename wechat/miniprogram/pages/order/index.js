@@ -31,6 +31,7 @@ Page({
     contact: emptyContact(),
     contactFocus: "",
     checkoutOpen: false,
+    contactReady: false,
     canSubmitDirect: false,
     assistOpen: true,
     transcript: "",
@@ -38,6 +39,7 @@ Page({
     sending: false,
     pending: false,
     feedback: "",
+    dockFeedback: "",
     menuMessage: "正在读取菜单…",
     menuRetry: false,
     tracking: null,
@@ -107,7 +109,8 @@ Page({
 
   setContact(contact) {
     const canSubmitDirect = delivery.isConfirmedContact(contact, this.confirmedContact);
-    this.setData({ contact, canSubmitDirect });
+    const contactReady = Boolean(delivery.validateContact(contact).contact);
+    this.setData({ contact, contactReady, canSubmitDirect });
   },
 
   openCheckout() {
@@ -118,8 +121,8 @@ Page({
     this.setData({ checkoutOpen: false, contactFocus: "" });
   },
 
-  checkContact() {
-    const checked = delivery.validateContact(this.data.contact);
+  checkContact(options) {
+    const checked = delivery.validateContact(this.data.contact, options);
     if (checked.contact) return checked.contact;
     this.setData({ checkoutOpen: true, feedback: checked.message, contactFocus: checked.key });
     return null;
@@ -138,8 +141,15 @@ Page({
   ignoreTouchMove() {},
 
   beginCheckout() {
-    if (this.data.sending || (!this.orderState.pending && !this.data.lines.length)) return;
-    if (!this.orderState.pending && this.data.canSubmitDirect) return this.submitOrder();
+    if (this.data.sending) return;
+    if (!this.orderState.pending) {
+      if (!this.data.lines.length) {
+        this.setData({ dockFeedback: delivery.emptyCartMessage });
+        return;
+      }
+      if (this.data.canSubmitDirect) return this.submitOrder();
+      if (!this.checkContact({ addressFirst: true })) return;
+    }
     this.openCheckout();
   },
 
@@ -181,7 +191,10 @@ Page({
       }
       return { ...item, quantity, price: money(item.price_cents) };
     });
-    this.setData({ menu, lines, total: money(total), pending: Boolean(this.orderState.pending) });
+    this.setData({
+      menu, lines, total: money(total), pending: Boolean(this.orderState.pending),
+      dockFeedback: lines.length ? "" : this.data.dockFeedback,
+    });
   },
 
   changeNote(event) {

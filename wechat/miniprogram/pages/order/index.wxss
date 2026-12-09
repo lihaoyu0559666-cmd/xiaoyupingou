@@ -35,6 +35,7 @@
   left: 0;
   right: 0;
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 12rpx;
   padding: 14rpx 28rpx calc(14rpx + env(safe-area-inset-bottom));
@@ -91,4 +92,6 @@
 .total { margin: 20rpx 0 12rpx; }
 .amount { font-size: 36rpx; }
 .primary { color: #fff; background: #295c45; border-color: #295c45; }
+.primary.awaiting-input { color: #47584d; background: #ebeee8; border-color: #d7dfd3; }
 .feedback { color: #6a3b0e; background: #fff1d5; border-radius: 12rpx; margin-top: 16rpx; padding: 12rpx; font-size: 26rpx; }
+.dock-feedback { flex: 0 0 100%; box-sizing: border-box; margin-top: 0; }

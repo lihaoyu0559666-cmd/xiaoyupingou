@@ -38,9 +38,10 @@
   <view class="checkout-dock">
     <button bindtap="openCheckout">下单明细</button>
     <text class="dock-total">{{total}}</text>
-    <button class="primary" disabled="{{sending || !(pending || lines.length)}}" bindtap="beginCheckout">
-      {{sending ? '正在确认…' : pending ? '确认待处理订单' : canSubmitDirect ? '提交测试订单' : '去下单'}}
+    <button class="primary {{!pending && (!lines.length || !contactReady) ? 'awaiting-input' : ''}}" disabled="{{sending}}" bindtap="beginCheckout">
+      {{sending ? '正在确认…' : pending ? '确认待处理订单' : lines.length && canSubmitDirect ? '提交测试订单' : '去下单'}}
     </button>
+    <view wx:if="{{dockFeedback}}" class="feedback dock-feedback" aria-live="polite">{{dockFeedback}}</view>
   </view>
 
   <view wx:if="{{checkoutOpen}}" class="checkout-mask" bindtap="closeCheckout" catchtouchmove="ignoreTouchMove"></view>

@@ -79,6 +79,7 @@ async function verify() {
   assert.equal(emptyCart.data.checkoutOpen, false);
   assert.equal(emptyCart.data.canSubmitDirect, true);
   await emptyCart.beginCheckout();
+  assert.match(emptyCart.data.dockFeedback, /请先选购商品再下单/);
   await emptyCart.submitOrder();
   assert.equal(submissions.length, 0);
   emptyCart.onUnload();
@@ -86,6 +87,7 @@ async function verify() {
   assert.equal(page.data.assistOpen, true);
   page.beginCheckout();
   assert.equal(page.data.checkoutOpen, false);
+  assert.match(page.data.dockFeedback, /请先选购商品再下单/);
   page.openCheckout();
   page.confirmCheckout();
   assert.equal(page.data.checkoutOpen, true);
@@ -95,9 +97,11 @@ async function verify() {
   const item = page.data.menu[0];
   page.changeQuantity({ currentTarget: { dataset: { id: item.id, delta: 1 } } });
   page.changeQuantity({ currentTarget: { dataset: { id: item.id, delta: 1 } } });
+  assert.equal(page.data.dockFeedback, "");
   page.changeNote({ detail: { value: "小程序验证，少辣" } });
   await page.beginCheckout();
   assert.equal(page.data.checkoutOpen, true);
+  assert.match(page.data.feedback, /请填写详细地址/);
   assert.equal(submissions.length, 0);
   page.confirmCheckout();
   assert.equal(submissions.length, 0);

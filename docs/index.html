@@ -51,6 +51,7 @@ button:disabled { color: #58695f; background: #ebeee8; border-color: var(--line)
 button:focus-visible, input:focus-visible, textarea:focus-visible, summary:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
 .primary:not(:disabled), .checkout-sheet #confirm-details:not(:disabled) { background: var(--accent); color: #fff; border-color: var(--accent); }
 .primary:hover:not(:disabled), .checkout-sheet #confirm-details:hover:not(:disabled) { background: var(--accent-hover); }
+.primary.awaiting-input:not(:disabled) { color: #47584d; background: #ebeee8; border-color: var(--line); }
 .reject:not(:disabled) { color: var(--error); }
 .reject:hover:not(:disabled) { background: var(--error-light); }
 
@@ -133,7 +134,7 @@ textarea:read-only, .checkout input:read-only { background: #ebeee8; }
 .submit { width: 100%; }
 .notice, .queue-alert { padding: .7rem .85rem; border-radius: 8px; background: var(--accent-light); }
 .notice { margin-top: .8rem; font-size: .9rem; }
-[data-kind="warning"], .staff-order[data-state="pending"] .status-label { background: var(--warning-light); color: var(--warning); }
+[data-kind="warning"], [data-kind="empty-cart"], .staff-order[data-state="pending"] .status-label { background: var(--warning-light); color: var(--warning); }
 [data-kind="error"], .staff-order[data-state="rejected"] .status-label { background: var(--error-light); color: var(--error); }
 .tracking { border-color: #aabfb1; margin-bottom: 1.25rem; }
 .tracking-header { display: flex; justify-content: space-between; align-items: baseline; flex-wrap: wrap; gap: .5rem; }
@@ -195,6 +196,7 @@ textarea:read-only, .checkout input:read-only { background: #ebeee8; }
 .basket-bar { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: .5rem; align-items: center; }
 .basket-bar strong { text-align: center; }
 .basket-bar button { padding-inline: .55rem; }
+.checkout-hint { grid-column: 1 / -1; margin-top: 0; }
 .checkout-sheet {
   position: fixed;
   inset: auto 0 0;
@@ -349,6 +351,7 @@ textarea:read-only, .checkout input:read-only { background: #ebeee8; }
           <button id="open-details" type="button" aria-haspopup="dialog">下单明细</button>
           <strong id="mobile-total">¥0.00</strong>
           <button id="mobile-submit" class="primary" type="button" disabled>去下单</button>
+          <p id="checkout-hint" class="notice checkout-hint" role="status" hidden></p>
         </div>
       </div>
       <dialog id="checkout-sheet" class="checkout-sheet" aria-label="下单明细"></dialog>
@@ -369,6 +372,7 @@ textarea:read-only, .checkout input:read-only { background: #ebeee8; }
     五: "5", 六: "6", 七: "7", 八: "8", 九: "9",
   };
   const fields = { name: "收货人姓名", phone: "联系电话", address: "详细地址" };
+  const emptyCartMessage = "请先选购商品再下单。";
   const sample = "我叫林小满，电话是一三八零零零零一二三四，送到杭州市西湖区示例路18号2幢502室";
 
   function normalizePhone(text) {
@@ -376,8 +380,9 @@ textarea:read-only, .checkout input:read-only { background: #ebeee8; }
     return /^\+?[0-9]{7,15}$/.test(phone) ? phone : "";
   }
 
-  function validateContact(values) {
+  function validateContact(values, { addressFirst = false } = {}) {
     const contact = { name: values.name.trim(), phone: normalizePhone(values.phone), address: values.address.trim() };
+    if (addressFirst && !contact.address) return { key: "address", message: `请填写${fields.address}。` };
     for (const [key, limit] of [["name", 40], ["address", 200]]) {
       if (!contact[key]) return { key, message: `请填写${fields[key]}。` };
       if (Array.from(contact[key]).length > limit) return { key, message: `${fields[key]}最多填写 ${limit} 个字。` };
@@ -469,7 +474,7 @@ textarea:read-only, .checkout input:read-only { background: #ebeee8; }
     return next;
   }
 
-  const api = { fields, sample, validateContact, isConfirmedContact, fillDeliveryFields, resolveAttempt };
+  const api = { fields, sample, emptyCartMessage, validateContact, isConfirmedContact, fillDeliveryFields, resolveAttempt };
   if (typeof module === "object" && module.exports) module.exports = api;
   else globalThis.DeliveryForm = api;
 }());
@@ -639,6 +644,8 @@ textarea:read-only, .checkout input:read-only { background: #ebeee8; }
   const sheet = byId("checkout-sheet");
   const mobile = matchMedia("(max-width: 740px)");
   const mobileSubmit = byId("mobile-submit");
+  const checkoutHint = byId("checkout-hint");
+  const submitButton = byId("submit");
   const confirmButton = byId("confirm-details");
   const feedback = byId("submit-message");
   const note = byId("note");
@@ -704,14 +711,14 @@ textarea:read-only, .checkout input:read-only { background: #ebeee8; }
     return delivery.isConfirmedContact(readContact(), confirmedContact);
   }
 
-  function checkContact() {
-    const checked = delivery.validateContact(readContact());
+  function checkContact({ addressFirst = false, moveFocus = true } = {}) {
+    const checked = delivery.validateContact(readContact(), { addressFirst });
     if (checked.contact) return checked.contact;
     openDetails();
     const input = contactFields[checked.key];
     input.setAttribute("aria-invalid", "true");
     message(feedback, checked.message, "error");
-    input.focus();
+    if (moveFocus) input.focus();
     return null;
   }
 
@@ -736,8 +743,16 @@ textarea:read-only, .checkout input:read-only { background: #ebeee8; }
   byId("close-details").addEventListener("click", () => sheet.close());
   confirmButton.addEventListener("click", confirmDetails);
   mobileSubmit.addEventListener("click", () => {
-    if (state.pending || !canSkipDetails()) openDetails();
-    else basket.requestSubmit();
+    if (state.pending) {
+      openDetails();
+    } else if (!hasCartItems()) {
+      message(checkoutHint, delivery.emptyCartMessage, "warning");
+    } else if (!canSkipDetails()) {
+      openDetails();
+      checkContact({ addressFirst: true, moveFocus: false });
+    } else {
+      basket.requestSubmit();
+    }
   });
 
   function restorePending() {
@@ -826,16 +841,26 @@ textarea:read-only, .checkout input:read-only { background: #ebeee8; }
     renderCart();
   }
 
+  function hasCartItems() {
+    return menuRows.some(({ item }) => cart.get(item.id) > 0);
+  }
+
   function updateCheckoutActions() {
     const confirmed = canSkipDetails();
+    const hasItems = hasCartItems();
     if (!confirmed && feedback.dataset.kind === "confirmed") message(feedback, "");
+    if (hasItems) {
+      message(checkoutHint, "");
+      if (feedback.dataset.kind === "empty-cart") message(feedback, "");
+    }
+    mobileSubmit.classList.toggle("awaiting-input", !state.pending && (!hasItems || !delivery.validateContact(readContact()).contact));
     mobileSubmit.textContent = sending ? "正在确认…" : state.pending ? "确认待处理订单"
-      : confirmed ? (preview ? "发送演示订单" : "提交测试订单") : "去下单";
+      : hasItems && confirmed ? (preview ? "发送演示订单" : "提交测试订单") : "去下单";
   }
 
   function renderCart() {
     let total = 0;
-    let hasItems = false;
+    const hasItems = hasCartItems();
     const locked = Boolean(state.pending);
     for (const { item, controls, line, price } of menuRows) {
       const count = cart.get(item.id) || 0;
@@ -847,7 +872,6 @@ textarea:read-only, .checkout input:read-only { background: #ebeee8; }
       line.hidden = count === 0;
       const subtotal = item.price_cents * count;
       price.textContent = money(subtotal);
-      hasItems ||= count > 0;
       total += subtotal;
     }
     const empty = byId("basket-empty");
@@ -855,11 +879,12 @@ textarea:read-only, .checkout input:read-only { background: #ebeee8; }
     empty.textContent = locked ? "已保留这次提交。" : "请先选择菜品。";
     byId("total").textContent = money(total);
     byId("mobile-total").textContent = money(total);
-    mobileSubmit.disabled = sending || (!locked && !hasItems);
+    mobileSubmit.disabled = sending;
     updateCheckoutActions();
     note.readOnly = locked;
-    byId("submit").hidden = locked;
-    byId("submit").disabled = sending || !hasItems;
+    submitButton.hidden = locked;
+    submitButton.disabled = sending;
+    submitButton.classList.toggle("awaiting-input", !hasItems);
     confirmButton.hidden = locked;
     confirmButton.disabled = sending || locked;
     byId("retry").hidden = !locked;
@@ -923,7 +948,11 @@ textarea:read-only, .checkout input:read-only { background: #ebeee8; }
     if (sending) return;
     if (!state.pending) {
       const items = [...cart].filter(([, quantity]) => quantity > 0).map(([menu_id, quantity]) => ({ menu_id, quantity }));
-      if (items.length === 0) return;
+      if (items.length === 0) {
+        if (mobile.matches && sheet.open) confirmDetails();
+        else message(mobile.matches ? checkoutHint : feedback, delivery.emptyCartMessage, mobile.matches ? "warning" : "empty-cart");
+        return;
+      }
       if (mobile.matches && sheet.open) {
         confirmDetails();
         return;

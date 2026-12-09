@@ -4,6 +4,7 @@
     五: "5", 六: "6", 七: "7", 八: "8", 九: "9",
   };
   const fields = { name: "收货人姓名", phone: "联系电话", address: "详细地址" };
+  const emptyCartMessage = "请先选购商品再下单。";
   const sample = "我叫林小满，电话是一三八零零零零一二三四，送到杭州市西湖区示例路18号2幢502室";
 
   function normalizePhone(text) {
@@ -11,8 +12,9 @@
     return /^\+?[0-9]{7,15}$/.test(phone) ? phone : "";
   }
 
-  function validateContact(values) {
+  function validateContact(values, { addressFirst = false } = {}) {
     const contact = { name: values.name.trim(), phone: normalizePhone(values.phone), address: values.address.trim() };
+    if (addressFirst && !contact.address) return { key: "address", message: `请填写${fields.address}。` };
     for (const [key, limit] of [["name", 40], ["address", 200]]) {
       if (!contact[key]) return { key, message: `请填写${fields[key]}。` };
       if (Array.from(contact[key]).length > limit) return { key, message: `${fields[key]}最多填写 ${limit} 个字。` };
@@ -104,7 +106,7 @@
     return next;
   }
 
-  const api = { fields, sample, validateContact, isConfirmedContact, fillDeliveryFields, resolveAttempt };
+  const api = { fields, sample, emptyCartMessage, validateContact, isConfirmedContact, fillDeliveryFields, resolveAttempt };
   if (typeof module === "object" && module.exports) module.exports = api;
   else globalThis.DeliveryForm = api;
 }());

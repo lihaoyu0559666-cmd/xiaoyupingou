@@ -44,6 +44,7 @@ button:disabled { color: #58695f; background: #ebeee8; border-color: var(--line)
 button:focus-visible, input:focus-visible, textarea:focus-visible, summary:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
 .primary:not(:disabled), .checkout-sheet #confirm-details:not(:disabled) { background: var(--accent); color: #fff; border-color: var(--accent); }
 .primary:hover:not(:disabled), .checkout-sheet #confirm-details:hover:not(:disabled) { background: var(--accent-hover); }
+.primary.awaiting-input:not(:disabled) { color: #47584d; background: #ebeee8; border-color: var(--line); }
 .reject:not(:disabled) { color: var(--error); }
 .reject:hover:not(:disabled) { background: var(--error-light); }
 
@@ -126,7 +127,7 @@ textarea:read-only, .checkout input:read-only { background: #ebeee8; }
 .submit { width: 100%; }
 .notice, .queue-alert { padding: .7rem .85rem; border-radius: 8px; background: var(--accent-light); }
 .notice { margin-top: .8rem; font-size: .9rem; }
-[data-kind="warning"], .staff-order[data-state="pending"] .status-label { background: var(--warning-light); color: var(--warning); }
+[data-kind="warning"], [data-kind="empty-cart"], .staff-order[data-state="pending"] .status-label { background: var(--warning-light); color: var(--warning); }
 [data-kind="error"], .staff-order[data-state="rejected"] .status-label { background: var(--error-light); color: var(--error); }
 .tracking { border-color: #aabfb1; margin-bottom: 1.25rem; }
 .tracking-header { display: flex; justify-content: space-between; align-items: baseline; flex-wrap: wrap; gap: .5rem; }
@@ -188,6 +189,7 @@ textarea:read-only, .checkout input:read-only { background: #ebeee8; }
 .basket-bar { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: .5rem; align-items: center; }
 .basket-bar strong { text-align: center; }
 .basket-bar button { padding-inline: .55rem; }
+.checkout-hint { grid-column: 1 / -1; margin-top: 0; }
 .checkout-sheet {
   position: fixed;
   inset: auto 0 0;
