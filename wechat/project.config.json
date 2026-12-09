@@ -1,0 +1,10 @@
+{
+  "appid": "",
+  "projectname": "小宇拼购",
+  "compileType": "miniprogram",
+  "miniprogramRoot": "miniprogram/",
+  "setting": {
+    "es6": true,
+    "urlCheck": true
+  }
+}

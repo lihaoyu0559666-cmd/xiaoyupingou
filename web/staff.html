@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>派送工作台 · 小宇拼购</title>
+  <link rel="stylesheet" href="/assets/style.css">
+  <script type="module" src="/assets/staff.js"></script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="shell bar-content">
+      <span class="wordmark">小宇拼购</span>
+      <span class="bar-label">派送员</span>
+    </div>
+  </header>
+  <main class="shell">
+    <div class="intro desk-intro">
+      <div>
+        <h1>派送工作台</h1>
+        <p id="connection" role="status">正在读取订单…</p>
+      </div>
+      <div class="sound-control">
+        <button id="sound" type="button" aria-pressed="false">开启提示音</button>
+        <p id="sound-message" class="muted" role="status" hidden></p>
+      </div>
+    </div>
+    <p id="pending-alert" class="queue-alert" role="status" hidden></p>
+    <p id="action-message" class="notice" role="status" hidden></p>
+    <div class="desk-layout">
+      <section aria-labelledby="active-title">
+        <h2 id="active-title" class="panel-heading">待接单与派送中</h2>
+        <div id="active" class="desk-list" aria-busy="true"></div>
+      </section>
+      <section aria-labelledby="history-title">
+        <h2 id="history-title" class="panel-heading">已处理 <span>最近 50 笔</span></h2>
+        <div id="history" class="desk-list" aria-busy="true"></div>
+      </section>
+    </div>
+  </main>
+</body>
+</html>

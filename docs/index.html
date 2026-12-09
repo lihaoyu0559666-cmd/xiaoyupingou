@@ -1,0 +1,718 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>顾客点餐 · 小宇拼购</title>
+  <style>
+:root {
+  color-scheme: light;
+  --paper: #eef3ef;
+  --surface: #fffefa;
+  --ink: #182b22;
+  --muted: #4e6157;
+  --line: #d7dfd3;
+  --accent: #295c45;
+  --accent-hover: #194833;
+  --accent-light: #e3efe4;
+  --warning: #6a3b0e;
+  --warning-light: #fff1d5;
+  --warning-line: #e2be88;
+  --error: #903920;
+  --error-light: #fff1eb;
+  font-family: "Segoe UI", "Microsoft YaHei", "PingFang SC", system-ui, sans-serif;
+  font-synthesis: none;
+  line-height: 1.55;
+  color: var(--ink);
+  background: var(--paper);
+}
+
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+::selection { background: #c6e4ce; color: var(--ink); }
+body, h1, h2, h3, p { margin: 0; }
+button, textarea, input { font: inherit; }
+button, textarea, input, output, time, .order-number, .menu-price, .total, .basket-lines {
+  font-variant-numeric: tabular-nums;
+}
+
+button {
+  min-height: 44px;
+  padding: .55rem .9rem;
+  border: 1px solid #abbcaf;
+  border-radius: 8px;
+  color: var(--ink);
+  background: var(--surface);
+  cursor: pointer;
+  font-weight: 650;
+}
+button:hover:not(:disabled) { background: var(--accent-light); }
+button:disabled { color: #58695f; background: #ebeee8; border-color: var(--line); cursor: default; }
+button:focus-visible, input:focus-visible, textarea:focus-visible, summary:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
+.primary:not(:disabled) { background: var(--accent); color: #fff; border-color: var(--accent); }
+.primary:hover:not(:disabled) { background: var(--accent-hover); }
+.reject:not(:disabled) { color: var(--error); }
+.reject:hover:not(:disabled) { background: var(--error-light); }
+
+.topbar { background: var(--ink); color: #f5f9f2; }
+.shell { width: min(calc(100% - 3rem), 66rem); margin-inline: auto; }
+.bar-content { display: flex; align-items: center; gap: 1rem; min-height: 62px; }
+.wordmark { font-size: 1.1rem; font-weight: 780; letter-spacing: .075em; }
+.bar-label { color: #d1e3d5; font-size: .875rem; border-inline-start: 1px solid #5f7868; padding-inline-start: 1rem; }
+
+main { padding-block: 2.75rem 4rem; }
+.intro { margin-bottom: 2rem; }
+h1 { font-size: 2.15rem; line-height: 1.2; font-weight: 770; letter-spacing: -.02em; }
+h2 { font-size: 1.12rem; }
+h3 { font-size: 1.02rem; }
+.intro p { margin-top: .65rem; color: var(--muted); }
+.muted { color: var(--muted); font-size: .875rem; }
+
+.checkout-layout, .desk-layout { display: grid; gap: 2rem; align-items: start; }
+.checkout-layout { grid-template-columns: minmax(0, 1fr) minmax(19rem, 25rem); }
+.customer-page .intro h1 { font-size: 2.65rem; }
+.connected-order-link { display: inline-block; margin-top: .7rem; color: var(--accent-hover); font-weight: 680; text-underline-offset: .2em; }
+.connected-order-link:focus-visible { outline: 3px solid var(--accent); outline-offset: 4px; }
+.menu-panel { border-top: 2px solid var(--accent); }
+.menu-heading, .menu-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  gap: 1rem;
+  align-items: center;
+  padding: 1rem 0;
+  border-bottom: 1px solid var(--line);
+}
+.menu-heading span { color: var(--muted); font-size: .875rem; grid-column: 2 / -1; }
+.menu-row { min-height: 88px; }
+.menu-row p { margin-top: .25rem; }
+.menu-price { white-space: nowrap; font-weight: 640; }
+#menu-message { margin-block: 1rem; }
+.menu-list, .basket-lines { list-style: none; padding: 0; margin: 0; }
+.stepper { display: grid; grid-template-columns: 44px 1.5rem 44px; align-items: center; text-align: center; }
+.stepper button { padding: 0; font-size: 1.18rem; line-height: 1; }
+.stepper output { font-weight: 650; }
+
+.receipt { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 1.35rem; }
+.receipt h2 { margin-bottom: .8rem; }
+.basket-lines { display: grid; gap: .3rem; }
+.basket-lines li { display: flex; justify-content: space-between; gap: .5rem; font-size: .94rem; }
+.receipt label { display: block; margin: 1.15rem 0 .35rem; font-size: .9rem; font-weight: 650; }
+.receipt label span { font-weight: 400; margin-left: .35rem; }
+textarea, .checkout input {
+  display: block;
+  width: 100%;
+  padding: .6rem .7rem;
+  background: #fbfcf8;
+  border: 1px solid #aabaae;
+  border-radius: 8px;
+  color: var(--ink);
+  caret-color: var(--accent);
+}
+textarea { resize: vertical; }
+textarea::placeholder, .checkout input::placeholder { color: var(--muted); }
+textarea:read-only, .checkout input:read-only { background: #ebeee8; }
+.checkout [aria-invalid="true"] { border-color: var(--error); }
+.delivery-fields { border: 0; border-top: 1px solid var(--line); min-width: 0; margin: 1.2rem 0 0; padding: .7rem 0 0; }
+.delivery-fields legend { font-size: 1.08rem; font-weight: 740; padding: 0 .6rem 0 0; }
+.delivery-fields legend span { margin-left: .35rem; color: var(--muted); font-size: .84rem; font-weight: 450; }
+.delivery-assist { padding: .55rem .75rem; border: 1px solid #abbcaf; background: #edf5ee; border-radius: 8px; }
+.delivery-assist summary { min-height: 28px; cursor: pointer; color: var(--accent-hover); font-weight: 680; }
+.delivery-assist label { margin-top: .65rem; }
+.delivery-assist p { margin-top: .55rem; }
+.assist-actions { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: .65rem; }
+.assist-actions button { font-size: .88rem; }
+.contact-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 0 .65rem; }
+.contact-grid .address-field { grid-column: 1 / -1; }
+.contact-grid label { margin-top: .7rem; }
+.total { display: flex; justify-content: space-between; align-items: baseline; gap: .5rem; margin: 1.05rem 0 .8rem; }
+.total strong { font-size: 1.35rem; }
+.submit { width: 100%; }
+.notice, .queue-alert { padding: .7rem .85rem; border-radius: 8px; background: var(--accent-light); }
+.notice { margin-top: .8rem; font-size: .9rem; }
+[data-kind="warning"], .staff-order[data-state="pending"] .status-label { background: var(--warning-light); color: var(--warning); }
+[data-kind="error"], .staff-order[data-state="rejected"] .status-label { background: var(--error-light); color: var(--error); }
+.tracking { border-color: #aabfb1; margin-bottom: 1.25rem; }
+.tracking-header { display: flex; justify-content: space-between; align-items: baseline; flex-wrap: wrap; gap: .5rem; }
+.order-number { font-weight: 740; }
+.order-status { font-size: 1.12rem; font-weight: 750; margin-bottom: .2rem; }
+.order-status[data-kind="pending"] { color: var(--warning); }
+.order-status[data-kind="accepted"], .order-status[data-kind="completed"] { color: var(--accent); }
+.order-status[data-kind="rejected"] { color: var(--error); }
+
+.desk-intro { display: flex; justify-content: space-between; gap: 1rem; align-items: start; }
+.sound-control { text-align: end; }
+.desk-intro #connection[data-kind="error"] { color: var(--error); background: transparent; }
+.queue-alert { padding: .95rem 1.1rem; border: 1px solid var(--warning-line); margin-bottom: 1.25rem; font-size: 1.06rem; font-weight: 750; }
+#action-message { margin-bottom: 1.25rem; }
+.desk-layout { grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); }
+.panel-heading { display: flex; gap: .5rem; align-items: baseline; justify-content: space-between; padding-bottom: .7rem; border-bottom: 1px solid var(--line); }
+.panel-heading span { font-size: .83rem; font-weight: 400; color: var(--muted); }
+.empty-panel { color: var(--muted); padding-block: 1rem; }
+.desk-list { display: grid; gap: .75rem; padding-top: .75rem; }
+.staff-order { border: 1px solid var(--line); border-radius: 12px; padding: 1rem; background: var(--surface); }
+.staff-order[data-state="pending"] { border-color: var(--warning-line); }
+.staff-order-header, .staff-order-footer { display: flex; justify-content: space-between; gap: .5rem; align-items: center; }
+.staff-order-footer { flex-wrap: wrap; margin-top: .7rem; border-top: 1px solid var(--line); padding-top: .7rem; }
+.status-label { padding: .2rem .55rem; font-size: .85rem; font-weight: 680; border-radius: 6px; background: var(--accent-light); color: var(--accent); }
+.order-time { color: var(--muted); font-size: .83rem; margin-bottom: .55rem; }
+.order-note { margin-top: .5rem; white-space: pre-wrap; overflow-wrap: anywhere; color: var(--muted); font-size: .88rem; }
+.order-contact { display: grid; gap: .25rem; padding: .75rem 0 0; border-top: 1px solid var(--line); margin: .7rem 0 0; }
+.order-contact div { display: grid; grid-template-columns: 3.25rem minmax(0, 1fr); gap: .5rem; }
+.order-contact dt { color: var(--muted); }
+.order-contact dd { margin: 0; overflow-wrap: anywhere; white-space: pre-wrap; }
+.actions { display: flex; flex-wrap: wrap; gap: .5rem; }
+
+@media (max-width: 740px) {
+  .shell { width: calc(100% - 2rem); }
+  main { padding-top: 1.65rem; }
+  h1 { font-size: 1.8rem; }
+  .customer-page .intro h1 { font-size: 2rem; }
+  .intro { margin-bottom: 1.45rem; }
+  .checkout-layout, .desk-layout { grid-template-columns: minmax(0, 1fr); gap: 1.5rem; }
+  .menu-heading, .menu-row { gap: .6rem; }
+}
+
+@media (max-width: 390px) {
+  .desk-intro { flex-wrap: wrap; }
+  .sound-control { text-align: start; }
+}
+
+@media (max-width: 350px) {
+  .menu-row { grid-template-columns: minmax(0, 1fr) auto; }
+  .menu-row .stepper { grid-column: 2; }
+}
+</style>
+</head>
+<body class="customer-page" data-standalone-demo>
+  <header class="topbar">
+    <div class="shell bar-content">
+      <span class="wordmark">小宇拼购</span>
+      <span class="bar-label" id="page-mode">顾客点餐</span>
+    </div>
+  </header>
+  <main class="shell">
+    <div class="intro">
+      <h1>选菜，送到家</h1>
+      <p id="page-description">选好菜品，填写收货信息后提交订单。</p>
+      <a id="connected-order-link" class="connected-order-link" href="/order" hidden>打开联调点餐页</a>
+    </div>
+    <section id="tracking" class="receipt tracking" aria-labelledby="tracking-title" hidden>
+      <div class="tracking-header">
+        <h2 id="tracking-title">最近一单</h2>
+        <span id="order-number" class="order-number"></span>
+      </div>
+      <div role="status">
+        <p id="order-status" class="order-status"></p>
+        <p id="tracking-detail" class="muted"></p>
+        <p id="poll-message" class="muted" hidden></p>
+      </div>
+    </section>
+    <div class="checkout-layout">
+      <section aria-label="测试菜品" class="menu-panel">
+        <div class="menu-heading"><h2>菜品</h2><span>单价 / 数量</span></div>
+        <p id="menu-message" class="muted" role="status">正在读取菜单…</p>
+        <button id="reload-menu" type="button" hidden>重试读取菜单</button>
+        <ul id="menu" class="menu-list"></ul>
+      </section>
+      <form id="basket" class="receipt checkout" novalidate>
+        <h2>下单明细</h2>
+        <p id="basket-empty" class="muted">请先选择菜品。</p>
+        <ul id="basket-lines" class="basket-lines"></ul>
+        <fieldset id="contact-fields" class="delivery-fields">
+          <legend>收货信息 <span>三项必填</span></legend>
+          <details class="delivery-assist" id="delivery-assist">
+            <summary>整理收货信息</summary>
+            <label for="delivery-text">收货信息原文</label>
+            <textarea id="delivery-text" maxlength="1000" rows="3" aria-describedby="delivery-help" placeholder="例如：姓名林小满，电话13800001234，地址杭州市西湖区示例路18号"></textarea>
+            <p id="delivery-help" class="muted">可直接输入、粘贴，或用输入法的语音键录入。</p>
+            <div class="assist-actions">
+              <button id="sample" type="button" hidden>使用示例</button>
+              <button id="organize" class="primary" type="button">整理并填入</button>
+            </div>
+            <p id="delivery-status" class="notice" role="status" hidden></p>
+          </details>
+          <div class="contact-grid">
+            <div>
+              <label for="name">收货人姓名</label>
+              <input id="name" name="name" autocomplete="shipping name" required maxlength="40" placeholder="姓名">
+            </div>
+            <div>
+              <label for="phone">联系电话</label>
+              <input id="phone" name="phone" type="tel" autocomplete="shipping tel" required maxlength="40" placeholder="手机或座机">
+            </div>
+            <div class="address-field">
+              <label for="address">详细地址</label>
+              <textarea id="address" name="address" autocomplete="shipping street-address" required maxlength="200" rows="2" placeholder="小区、楼栋和门牌号"></textarea>
+            </div>
+          </div>
+        </fieldset>
+        <label for="note">备注 <span class="muted">选填</span></label>
+        <textarea id="note" maxlength="200" rows="2" placeholder="例：少辣"></textarea>
+        <div class="total"><span>合计</span><strong id="total">¥0.00</strong></div>
+        <button class="primary submit" id="submit" type="submit" disabled>提交测试订单</button>
+        <button class="primary submit" id="retry" type="submit" hidden>重试确认同一单</button>
+        <p id="submit-message" class="notice" role="status" hidden></p>
+      </form>
+    </div>
+  </main>
+<script>
+(function () {
+  const speechDigits = {
+    零: "0", 〇: "0", 一: "1", 幺: "1", 二: "2", 两: "2", 三: "3", 四: "4",
+    五: "5", 六: "6", 七: "7", 八: "8", 九: "9",
+  };
+  const fields = { name: "收货人姓名", phone: "联系电话", address: "详细地址" };
+  const sample = "我叫林小满，电话是一三八零零零零一二三四，送到杭州市西湖区示例路18号2幢502室";
+
+  function normalizePhone(text) {
+    const phone = text.normalize("NFKC").replace(/[\s().-]/g, "");
+    return /^\+?[0-9]{7,15}$/.test(phone) ? phone : "";
+  }
+
+  function validateContact(values) {
+    const contact = { name: values.name.trim(), phone: normalizePhone(values.phone), address: values.address.trim() };
+    for (const [key, limit] of [["name", 40], ["address", 200]]) {
+      if (!contact[key]) return { key, message: `请填写${fields[key]}。` };
+      if (Array.from(contact[key]).length > limit) return { key, message: `${fields[key]}最多填写 ${limit} 个字。` };
+    }
+    if (!contact.phone || values.phone.length > 40) return { key: "phone", message: "请填写有效的联系电话。" };
+    return { contact };
+  }
+
+  function tidy(text) {
+    return text.replace(/^[\s:,;。！!、]+|[\s:,;。！!、]+$/g, "");
+  }
+
+  function phoneticDigits(text) {
+    return text.replace(/[零〇一幺二两三四五六七八九]/g, char => speechDigits[char]);
+  }
+
+  function readLabeledPhone(text) {
+    const match = phoneticDigits(text).match(/^\+?\s*\(?[0-9](?:[\s().-]*[0-9])*/);
+    return match ? normalizePhone(match[0]) : "";
+  }
+
+  function findMobile(text) {
+    const digits = phoneticDigits(text);
+    const pattern = /(^|[^0-9])((?:\+?86[ \t-]*)?1[3-9](?:[ \t-]*[0-9]){9})(?![0-9])/g;
+    const match = pattern.exec(digits);
+    if (!match || pattern.exec(digits)) return null;
+    const start = match.index + match[1].length;
+    return { start, end: start + match[2].length, phone: normalizePhone(match[2]) };
+  }
+
+  function parseDeliveryText(value) {
+    const text = value.normalize("NFKC");
+    const contact = { name: "", phone: "", address: "" };
+    const label = /(收货人姓名|收件人姓名|收货人|收件人|联系人|姓名|我叫)|(联系电话|电话号码|手机号码|联系方式|手机号|电话|手机)(?=\s*[:是+\d零〇一幺二两三四五六七八九])|(收货地址|配送地址|详细地址|送货地址|地址|送到|送至|住在)\s*/g;
+    const segments = [];
+    let match;
+    while ((match = label.exec(text)) !== null) {
+      segments.push({ key: match[1] ? "name" : match[2] ? "phone" : "address", start: match.index, end: label.lastIndex });
+    }
+    const ambiguous = new Set();
+    for (const [index, segment] of segments.entries()) {
+      const fragment = tidy(text.slice(segment.end, segments[index + 1]?.start)).replace(/^是\s*/, "");
+      const field = segment.key;
+      const parsed = field === "phone" ? readLabeledPhone(fragment) : fragment;
+      const limit = field === "address" ? 200 : 40;
+      if (!parsed || parsed.length > limit) continue;
+      if (contact[field] && contact[field] !== parsed) ambiguous.add(field);
+      contact[field] = parsed;
+    }
+
+    const unlabelled = text.slice(0, segments[0]?.start);
+    const mobile = findMobile(unlabelled);
+    const fragments = (mobile ? [unlabelled.slice(0, mobile.start), unlabelled.slice(mobile.end)] : [unlabelled])
+      .flatMap(part => part.split(/[,;\n]+/)).map(tidy).filter(Boolean);
+    const addresses = fragments.filter(part => part.length >= 4 && /市|区|县|镇|街道|路|号|巷|小区|幢|单元/.test(part));
+    const names = fragments.filter(part => !addresses.includes(part) &&
+      /^(?:[\u3400-\u9fff·]{2,6}|[A-Za-z][A-Za-z .'-]{1,39})$/.test(part));
+    contact.name ||= names.length === 1 ? names[0] : "";
+    contact.phone ||= mobile?.phone || "";
+    contact.address ||= addresses.length === 1 ? addresses[0] : "";
+    for (const key of ambiguous) contact[key] = "";
+    return contact;
+  }
+
+  function fillDeliveryFields(current, transcript) {
+    const parsed = parseDeliveryText(transcript);
+    const updated = { ...current };
+    const missing = [];
+    for (const key of Object.keys(fields)) {
+      if (parsed[key]) updated[key] = parsed[key];
+      else missing.push(fields[key]);
+    }
+    return {
+      contact: updated,
+      message: missing.length === 0 ? "已填入三项，请核对后提交。" : `请手动核对或补填${missing.join("、")}。`,
+    };
+  }
+
+  function resolveAttempt(stored, requestId, latest) {
+    if (!stored.pending || stored.pending.request_id !== requestId) return null;
+    return { ...stored, pending: null, latest: latest || stored.latest };
+  }
+
+  const api = { fields, sample, validateContact, fillDeliveryFields, resolveAttempt };
+  if (typeof module === "object" && module.exports) module.exports = api;
+  else globalThis.DeliveryForm = api;
+}());
+</script>
+<script>
+(function () {
+  const money = cents => `¥${(cents / 100).toFixed(2)}`;
+
+  function node(tag, text, className) {
+    const element = document.createElement(tag);
+    if (text !== undefined) element.textContent = text;
+    if (className) element.className = className;
+    return element;
+  }
+
+  function message(element, text, kind = "") {
+    if (element.textContent !== text) element.textContent = text;
+    element.hidden = !text;
+    element.dataset.kind = kind;
+  }
+
+  class ApiError extends Error {
+    constructor(status, detail) {
+      super(typeof detail === "string" ? detail : "请求未通过，请检查填写内容。");
+      this.status = status;
+    }
+  }
+
+  async function api(path, options = {}) {
+    const response = await fetch(path, { signal: AbortSignal.timeout(7000), ...options });
+    if (!response.ok) {
+      const body = await response.json().catch(() => null);
+      throw new ApiError(response.status, body?.detail);
+    }
+    return response.json();
+  }
+
+  const json = body => ({
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
+
+  globalThis.TakeoutUI = { money, node, message, api, json };
+}());
+</script>
+<script>
+(function () {
+  const { api, json, message, money, node } = globalThis.TakeoutUI;
+  const delivery = globalThis.DeliveryForm;
+
+  const storageKey = "xiaozhao-customer-v1";
+  const byId = id => document.getElementById(id);
+  const note = byId("note");
+  const transcript = byId("delivery-text");
+  const contactFields = Object.fromEntries(Object.keys(delivery.fields).map(key => [key, byId(key)]));
+  const standalonePreview = location.protocol === "file:" || document.body.hasAttribute("data-standalone-demo");
+  const preview = standalonePreview || location.pathname === "/demo";
+  const previewMenu = [
+    { id: "chicken-rice", name: "照烧鸡腿饭", description: "照烧鸡腿、炒青菜和米饭", price_cents: 2380 },
+    { id: "tomato-noodles", name: "番茄鸡蛋面", description: "番茄汤底、鸡蛋和面条", price_cents: 1880 },
+    { id: "cucumber", name: "蒜香拍黄瓜", description: "爽脆黄瓜，拌蒜末和香醋", price_cents: 680 },
+    { id: "soy-milk", name: "原味豆浆", description: "一杯原味豆浆", price_cents: 500 },
+  ];
+  const cart = new Map();
+  const menuRows = [];
+  let sending = false;
+  let polling = false;
+  let demoCount = 0;
+  let state = emptyState();
+  try {
+    if (!preview) state = readSaved();
+  } catch {
+    // The submit handler reports storage failures before sending an order.
+  }
+
+  function emptyState() {
+    return { pending: null, latest: null };
+  }
+
+  function readSaved() {
+    return JSON.parse(localStorage.getItem(storageKey)) || emptyState();
+  }
+
+  function save(next) {
+    localStorage.setItem(storageKey, JSON.stringify(next));
+    state = next;
+  }
+
+  function readContact() {
+    return Object.fromEntries(Object.entries(contactFields).map(([key, input]) => [key, input.value]));
+  }
+
+  function showContact(values) {
+    for (const [key, input] of Object.entries(contactFields)) {
+      input.value = values?.[key] || "";
+      input.removeAttribute("aria-invalid");
+    }
+  }
+
+  function restorePending() {
+    cart.clear();
+    for (const { menu_id, quantity } of state.pending?.items || []) cart.set(menu_id, quantity);
+    note.value = state.pending?.note || "";
+    showContact(state.pending?.contact);
+  }
+
+  for (const input of Object.values(contactFields)) {
+    input.addEventListener("input", () => input.removeAttribute("aria-invalid"));
+  }
+
+  function updateAssist() {
+    const locked = sending || Boolean(state.pending);
+    for (const input of Object.values(contactFields)) input.readOnly = locked;
+    transcript.readOnly = locked;
+    byId("organize").disabled = locked;
+    byId("sample").disabled = locked;
+  }
+
+  byId("organize").addEventListener("click", () => {
+    if (!transcript.value.trim()) {
+      message(byId("delivery-status"), "请先输入收货信息原文。", "warning");
+      transcript.focus();
+      return;
+    }
+    const organized = delivery.fillDeliveryFields(readContact(), transcript.value);
+    showContact(organized.contact);
+    message(byId("delivery-status"), organized.message);
+  });
+
+  if (preview) {
+    byId("page-mode").textContent = "静态演示";
+    byId("page-description").textContent = standalonePreview
+      ? "选菜后可使用示例收货信息，生成只显示在本页的演示单。"
+      : "演示单只在本页显示。要让派送工作台收到订单，请在联调点餐页提交。";
+    byId("connected-order-link").hidden = standalonePreview;
+    byId("submit").textContent = "生成演示订单";
+    byId("sample").hidden = false;
+    byId("sample").addEventListener("click", () => {
+      transcript.value = delivery.sample;
+      message(byId("delivery-status"), "示例已填入原文，点击整理并填入。");
+    });
+  }
+
+  function addMenuRow(item) {
+    const row = node("li", undefined, "menu-row");
+    const info = node("div");
+    info.append(node("h3", item.name), node("p", item.description, "muted"));
+    const stepper = node("div", undefined, "stepper");
+    const minus = node("button", "−");
+    const plus = node("button", "+");
+    minus.type = plus.type = "button";
+    minus.setAttribute("aria-label", `减少${item.name}`);
+    plus.setAttribute("aria-label", `增加${item.name}`);
+    const quantity = node("output", "0");
+    quantity.setAttribute("aria-label", `${item.name}数量`);
+    stepper.append(minus, quantity, plus);
+    row.append(info, node("span", money(item.price_cents), "menu-price"), stepper);
+    byId("menu").append(row);
+    minus.addEventListener("click", () => changeQuantity(item.id, -1));
+    plus.addEventListener("click", () => changeQuantity(item.id, 1));
+    menuRows.push({ item, minus, plus, quantity });
+  }
+
+  function changeQuantity(id, delta) {
+    cart.set(id, (cart.get(id) || 0) + delta);
+    renderCart();
+  }
+
+  function renderCart() {
+    let total = 0;
+    const lines = [];
+    const locked = Boolean(state.pending);
+    for (const { item, quantity, minus, plus } of menuRows) {
+      const count = cart.get(item.id) || 0;
+      quantity.value = count;
+      minus.disabled = locked || count === 0;
+      plus.disabled = locked || count === 20;
+      if (count > 0) {
+        const subtotal = item.price_cents * count;
+        total += subtotal;
+        const line = node("li");
+        line.append(node("span", `${item.name} × ${count}`), node("span", money(subtotal)));
+        lines.push(line);
+      }
+    }
+    byId("basket-lines").replaceChildren(...lines);
+    const empty = byId("basket-empty");
+    empty.hidden = lines.length > 0;
+    empty.textContent = locked ? "已保留这次提交。" : "请先选择菜品。";
+    byId("total").textContent = money(total);
+    note.readOnly = locked;
+    byId("submit").hidden = locked;
+    byId("submit").disabled = sending || lines.length === 0;
+    byId("retry").hidden = !locked;
+    byId("retry").disabled = sending;
+    byId("retry").textContent = sending ? "正在确认…" : "重试确认同一单";
+    updateAssist();
+  }
+
+  async function loadMenu() {
+    byId("reload-menu").hidden = true;
+    message(byId("menu-message"), "正在读取菜单…");
+    try {
+      const menu = preview ? previewMenu : await api("/api/menu");
+      menu.forEach(addMenuRow);
+      message(byId("menu-message"), "");
+      renderCart();
+    } catch {
+      message(byId("menu-message"), "菜单暂时无法读取，请重试。");
+      byId("reload-menu").hidden = false;
+    }
+  }
+
+  const statusCopy = {
+    pending: "已提交，等待派送员接单",
+    accepted: "派送员已接单",
+    rejected: "派送员已拒单",
+    completed: "订单已送达",
+    demo: "演示订单已生成",
+  };
+
+  function renderTracking() {
+    const latest = state.latest;
+    if (!latest) return;
+    byId("tracking").hidden = false;
+    byId("order-number").textContent = latest.order_number;
+    message(byId("order-status"), statusCopy[latest.status], latest.status);
+    message(byId("tracking-detail"), `订单金额 ${money(latest.total_cents)}`);
+  }
+
+  async function pollStatus() {
+    const latest = state.latest;
+    if (preview || polling || !latest || ["completed", "rejected"].includes(latest.status)) return;
+    polling = true;
+    try {
+      const result = await api(`/api/orders/${encodeURIComponent(latest.order_number)}`, {
+        headers: { Authorization: `Bearer ${latest.lookup_token}` },
+      });
+      if (latest === state.latest) {
+        Object.assign(latest, result);
+        message(byId("poll-message"), "");
+        renderTracking();
+      }
+    } catch {
+      if (latest === state.latest) message(byId("poll-message"), "暂时无法刷新进度，稍后会重试。");
+    } finally {
+      polling = false;
+    }
+  }
+
+  byId("basket").addEventListener("submit", async event => {
+    event.preventDefault();
+    if (sending) return;
+    const feedback = byId("submit-message");
+    if (!state.pending) {
+      const items = [...cart].filter(([, quantity]) => quantity > 0).map(([menu_id, quantity]) => ({ menu_id, quantity }));
+      if (items.length === 0) return;
+      const checked = delivery.validateContact(readContact());
+      if (!checked.contact) {
+        const input = contactFields[checked.key];
+        input.setAttribute("aria-invalid", "true");
+        message(feedback, checked.message, "error");
+        input.focus();
+        return;
+      }
+      if (preview) {
+        const total_cents = previewMenu.reduce((sum, item) => sum + item.price_cents * (cart.get(item.id) || 0), 0);
+        state.latest = { order_number: `DEMO-${String(++demoCount).padStart(4, "0")}`, total_cents, status: "demo" };
+        resetDraft();
+        renderCart();
+        renderTracking();
+        byId("tracking").scrollIntoView({ block: "nearest" });
+        return;
+      }
+      try {
+        const stored = readSaved();
+        if (stored.pending) {
+          state = stored;
+          restorePending();
+          renderCart();
+          message(feedback, "此浏览器已有一笔待确认订单，请先确认同一单。", "warning");
+          return;
+        }
+        const request_id = Array.from(crypto.getRandomValues(new Uint8Array(32)), byte => byte.toString(16).padStart(2, "0")).join("");
+        save({ ...stored, pending: { request_id, items, note: note.value, contact: checked.contact } });
+      } catch {
+        message(feedback, "浏览器无法保存下单凭证。请允许本地存储后重试。", "error");
+        return;
+      }
+    }
+    sending = true;
+    const attempt = state.pending;
+    renderCart();
+    message(feedback, "正在联系店家…");
+    try {
+      const order = await api("/api/orders", json(attempt));
+      if (!order?.order_number || !/^[A-Za-z0-9_-]{43}$/.test(order.lookup_token)) throw new Error("订单回包无效");
+      const stored = readSaved();
+      const next = delivery.resolveAttempt(stored, attempt.request_id, order);
+      if (next) save(next);
+      else state = stored;
+      resetDraft();
+      if (state.pending) {
+        restorePending();
+        message(feedback, "还有一笔订单待确认。", "warning");
+      }
+      message(byId("poll-message"), "");
+      renderTracking();
+      byId("tracking").scrollIntoView({ block: "nearest" });
+    } catch (error) {
+      if (error.status === 422) {
+        try {
+          const stored = readSaved();
+          const next = delivery.resolveAttempt(stored, attempt.request_id);
+          if (next) {
+            save(next);
+            message(feedback, `${error.message} 修改后可重新提交。`, "error");
+          } else {
+            state = stored;
+            restorePending();
+            message(feedback, state.pending ? "还有一笔订单待确认。" : "", "warning");
+          }
+        } catch {
+          message(feedback, "浏览器无法更新下单记录。请允许本地存储后重试。", "error");
+        }
+      } else if (error.status === 409) {
+        message(feedback, `暂未确认。${error.message}，请联系店员核对。`, "error");
+      } else {
+        message(feedback, "暂未确认。可重试确认同一单，刷新页面后也会保留这次提交。", "warning");
+      }
+    } finally {
+      sending = false;
+      renderCart();
+    }
+  });
+
+  function resetDraft() {
+    cart.clear();
+    note.value = "";
+    transcript.value = "";
+    showContact(null);
+    byId("delivery-assist").open = false;
+    message(byId("submit-message"), "");
+    message(byId("delivery-status"), "");
+  }
+
+  if (state.pending) {
+    restorePending();
+    message(byId("submit-message"), "暂未确认。可重试确认同一单。", "warning");
+  }
+  byId("reload-menu").addEventListener("click", loadMenu);
+  renderCart();
+  renderTracking();
+  loadMenu();
+  pollStatus();
+  if (!preview) setInterval(pollStatus, 3000);
+}());
+</script>
+</body>
+</html>

@@ -1,0 +1,80 @@
+<view class="page">
+  <view class="intro">
+    <view class="title">点餐菜单</view>
+    <view class="muted">选好菜品，填写收货信息后提交订单。</view>
+  </view>
+
+  <view wx:if="{{tracking}}" class="receipt tracking">
+    <view class="between">
+      <text class="section-title">最近一单</text>
+      <text class="number">{{tracking.number}}</text>
+    </view>
+    <view class="progress" aria-live="polite">{{tracking.status}}</view>
+    <view class="muted">订单金额 {{tracking.amount}}</view>
+    <view wx:if="{{progressError}}" class="muted">{{progressError}}</view>
+  </view>
+
+  <view class="menu">
+    <view class="menu-heading between">
+      <text class="section-title">菜品</text>
+      <text class="muted">单价 / 数量</text>
+    </view>
+    <view wx:if="{{menuMessage}}" class="menu-message muted">{{menuMessage}}</view>
+    <button wx:if="{{menuRetry}}" class="reload" bindtap="loadMenu">重试读取菜单</button>
+    <view wx:for="{{menu}}" wx:key="id" class="menu-row">
+      <view class="dish">
+        <view class="dish-name">{{item.name}}</view>
+        <view class="muted">{{item.description}}</view>
+      </view>
+      <text class="price">{{item.price}}</text>
+      <view class="stepper">
+        <button aria-label="减少{{item.name}}" data-id="{{item.id}}" data-delta="-1" disabled="{{sending || pending || item.quantity === 0}}" bindtap="changeQuantity">−</button>
+        <text>{{item.quantity}}</text>
+        <button aria-label="增加{{item.name}}" data-id="{{item.id}}" data-delta="1" disabled="{{sending || pending || item.quantity === 20}}" bindtap="changeQuantity">+</button>
+      </view>
+    </view>
+  </view>
+
+  <view class="receipt">
+    <view class="section-title basket-title">下单明细</view>
+    <view wx:if="{{!lines.length}}" class="muted">{{pending ? '已保留这次提交。' : '请先选择菜品。'}}</view>
+    <view wx:for="{{lines}}" wx:key="id" class="basket-line between">
+      <text>{{item.name}} × {{item.quantity}}</text>
+      <text>{{item.subtotal}}</text>
+    </view>
+    <view class="delivery-section">
+      <view class="between delivery-heading">
+        <text class="section-title">收货信息</text><text class="muted">三项必填</text>
+      </view>
+      <button class="assist-toggle" bindtap="toggleDeliveryAssist" disabled="{{sending || pending}}">{{assistOpen ? '收起收货信息整理' : '整理收货信息'}}</button>
+      <view wx:if="{{assistOpen}}" class="delivery-assist">
+        <view class="muted">可直接输入、粘贴，或用输入法的语音键录入。</view>
+        <textarea class="note transcript" aria-label="收货信息原文" value="{{transcript}}" maxlength="1000" bindinput="changeTranscript" disabled="{{sending || pending}}" placeholder="例如：姓名林小满，电话13800001234，地址杭州市西湖区示例路18号" />
+        <button class="primary" bindtap="organizeDelivery" disabled="{{sending || pending}}">整理并填入</button>
+        <view wx:if="{{deliveryMessage}}" class="muted delivery-message">{{deliveryMessage}}</view>
+      </view>
+      <view class="delivery-grid">
+        <view>
+          <view class="note-label">收货人姓名</view>
+          <input aria-label="收货人姓名" class="contact-input" value="{{contact.name}}" data-field="name" maxlength="40" bindinput="changeContact" disabled="{{sending || pending}}" focus="{{contactFocus === 'name'}}" placeholder="姓名" />
+        </view>
+        <view>
+          <view class="note-label">联系电话</view>
+          <input aria-label="联系电话" class="contact-input" value="{{contact.phone}}" data-field="phone" maxlength="40" bindinput="changeContact" disabled="{{sending || pending}}" focus="{{contactFocus === 'phone'}}" placeholder="手机或座机" />
+        </view>
+      </view>
+      <view class="note-label">详细地址</view>
+      <textarea aria-label="详细地址" class="note" value="{{contact.address}}" data-field="address" maxlength="200" bindinput="changeContact" disabled="{{sending || pending}}" focus="{{contactFocus === 'address'}}" placeholder="小区、楼栋和门牌号" />
+    </view>
+    <view class="note-label">备注 <text class="muted">选填</text></view>
+    <textarea aria-label="备注" class="note" value="{{note}}" maxlength="200" bindinput="changeNote" disabled="{{sending || pending}}" placeholder="例：少辣" />
+    <view class="total between">
+      <text>合计</text>
+      <text class="amount">{{total}}</text>
+    </view>
+    <button class="primary" loading="{{sending}}" disabled="{{sending || !(pending || lines.length)}}" bindtap="submitOrder">
+      {{sending ? '正在确认…' : pending ? '重试确认同一单' : '提交测试订单'}}
+    </button>
+    <view wx:if="{{feedback}}" class="feedback" aria-live="polite">{{feedback}}</view>
+  </view>
+</view>

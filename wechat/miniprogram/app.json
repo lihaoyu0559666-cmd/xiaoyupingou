@@ -1,0 +1,10 @@
+{
+  "pages": ["pages/order/index"],
+  "window": {
+    "navigationBarTitleText": "小宇拼购",
+    "navigationBarBackgroundColor": "#182b22",
+    "navigationBarTextStyle": "white",
+    "backgroundColor": "#eef3ef"
+  },
+  "sitemapLocation": "sitemap.json"
+}
