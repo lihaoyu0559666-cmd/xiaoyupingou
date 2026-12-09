@@ -8,6 +8,7 @@
   const sheet = byId("checkout-sheet");
   const mobile = matchMedia("(max-width: 740px)");
   const mobileSubmit = byId("mobile-submit");
+  const confirmButton = byId("confirm-details");
   const feedback = byId("submit-message");
   const note = byId("note");
   const transcript = byId("delivery-text");
@@ -31,6 +32,7 @@
   } catch {
     // The submit handler reports storage failures before sending an order.
   }
+  let confirmedContact = state.lastContact;
 
   function emptyState() {
     return { pending: null, latest: null };
@@ -67,12 +69,36 @@
   }
 
   function canSkipDetails() {
-    return Boolean(state.lastContact && delivery.validateContact(readContact()).contact);
+    return delivery.isConfirmedContact(readContact(), confirmedContact);
+  }
+
+  function checkContact() {
+    const checked = delivery.validateContact(readContact());
+    if (checked.contact) return checked.contact;
+    openDetails();
+    const input = contactFields[checked.key];
+    input.setAttribute("aria-invalid", "true");
+    message(feedback, checked.message, "error");
+    input.focus();
+    return null;
+  }
+
+  function confirmDetails() {
+    if (!sheet.open || confirmButton.disabled) return;
+    const contact = checkContact();
+    if (!contact) return;
+    confirmedContact = contact;
+    showContact(contact);
+    message(feedback, "");
+    updateMobileSubmit();
+    sheet.close();
+    mobileSubmit.focus();
   }
 
   mobile.addEventListener("change", placeBasket);
   byId("open-details").addEventListener("click", openDetails);
   byId("close-details").addEventListener("click", () => sheet.close());
+  confirmButton.addEventListener("click", confirmDetails);
   mobileSubmit.addEventListener("click", () => {
     if (state.pending || !canSkipDetails()) openDetails();
     else basket.requestSubmit();
@@ -196,6 +222,8 @@
     note.readOnly = locked;
     byId("submit").hidden = locked;
     byId("submit").disabled = sending || !hasItems;
+    confirmButton.hidden = locked;
+    confirmButton.disabled = sending || !hasItems;
     byId("retry").hidden = !locked;
     byId("retry").disabled = sending;
     byId("retry").textContent = sending ? "正在确认…" : "重试确认同一单";
@@ -258,24 +286,21 @@
     if (!state.pending) {
       const items = [...cart].filter(([, quantity]) => quantity > 0).map(([menu_id, quantity]) => ({ menu_id, quantity }));
       if (items.length === 0) return;
-      if (mobile.matches && !sheet.open && !canSkipDetails()) {
+      if (mobile.matches && sheet.open) {
+        confirmDetails();
+        return;
+      }
+      if (mobile.matches && !canSkipDetails()) {
         openDetails();
         return;
       }
-      const checked = delivery.validateContact(readContact());
-      if (!checked.contact) {
-        openDetails();
-        const input = contactFields[checked.key];
-        input.setAttribute("aria-invalid", "true");
-        message(feedback, checked.message, "error");
-        input.focus();
-        return;
-      }
+      const contact = checkContact();
+      if (!contact) return;
       if (preview) {
         const selected = previewMenu.filter(item => cart.get(item.id) > 0);
         const total = selected.reduce((sum, item) => sum + item.price_cents * cart.get(item.id), 0);
         state.latest = demo.create(selected.map(item => ({ name: item.name, quantity: cart.get(item.id) })), total);
-        state.lastContact = checked.contact;
+        state.lastContact = contact;
         resetDraft();
         renderCart();
         renderTracking();
@@ -293,7 +318,7 @@
           return;
         }
         const request_id = Array.from(crypto.getRandomValues(new Uint8Array(32)), byte => byte.toString(16).padStart(2, "0")).join("");
-        save({ ...stored, pending: { request_id, items, note: note.value, contact: checked.contact } });
+        save({ ...stored, pending: { request_id, items, note: note.value, contact } });
       } catch {
         openDetails();
         message(feedback, "浏览器无法保存下单凭证。请允许本地存储后重试。", "error");
@@ -352,9 +377,10 @@
     cart.clear();
     note.value = "";
     transcript.value = "";
-    showContact(state.lastContact);
+    confirmedContact = state.lastContact;
+    showContact(confirmedContact);
     if (sheet.open) sheet.close();
-    byId("delivery-assist").open = false;
+    byId("delivery-assist").open = true;
     message(feedback, "");
     message(byId("delivery-status"), "");
   }

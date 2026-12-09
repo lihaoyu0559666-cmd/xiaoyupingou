@@ -99,7 +99,7 @@ h3 { font-size: 1.02rem; }
 .checkout .basket-lines li { align-items: center; }
 .basket-item { display: grid; }
 .basket-item span { color: var(--muted); }
-#close-details { display: none; }
+#close-details, #confirm-details { display: none; }
 .receipt label { display: block; margin: 1.15rem 0 .35rem; font-size: .9rem; font-weight: 650; }
 .receipt label span { font-weight: 400; margin-left: .35rem; }
 textarea, .checkout input {
@@ -223,7 +223,8 @@ textarea:read-only, .checkout input:read-only { background: #ebeee8; }
   background: var(--surface);
 }
 .checkout-sheet .basket-heading h2 { margin: 0; }
-.checkout-sheet #close-details { display: block; }
+.checkout-sheet #close-details, .checkout-sheet #confirm-details { display: block; }
+.checkout-sheet #submit { display: none; }
 .checkout-sheet .checkout-actions {
   position: sticky;
   bottom: 0;
@@ -302,7 +303,7 @@ textarea:read-only, .checkout input:read-only { background: #ebeee8; }
             <ul id="basket-lines" class="basket-lines"></ul>
             <fieldset id="contact-fields" class="delivery-fields">
               <legend>收货信息 <span>三项必填</span></legend>
-              <details class="delivery-assist" id="delivery-assist">
+              <details class="delivery-assist" id="delivery-assist" open>
                 <summary>整理收货信息</summary>
                 <label for="delivery-text">收货信息原文</label>
                 <textarea id="delivery-text" maxlength="1000" rows="3" aria-describedby="delivery-help" placeholder="例如：姓名林小满，电话13800001234，地址杭州市西湖区示例路18号"></textarea>
@@ -333,6 +334,7 @@ textarea:read-only, .checkout input:read-only { background: #ebeee8; }
             <div class="checkout-actions">
               <div class="total"><span>合计</span><strong id="total">¥0.00</strong></div>
               <p id="submit-message" class="notice" role="status" hidden></p>
+              <button class="primary submit" id="confirm-details" type="button" disabled>确认信息</button>
               <button class="primary submit" id="submit" type="submit" disabled>提交测试订单</button>
               <button class="primary submit" id="retry" type="submit" hidden>重试确认同一单</button>
             </div>
@@ -379,6 +381,12 @@ textarea:read-only, .checkout input:read-only { background: #ebeee8; }
     }
     if (!contact.phone || values.phone.length > 40) return { key: "phone", message: "请填写有效的联系电话。" };
     return { contact };
+  }
+
+  function isConfirmedContact(values, confirmed) {
+    if (!confirmed) return false;
+    const { contact } = validateContact(values);
+    return Boolean(contact && Object.keys(fields).every(key => contact[key] === confirmed[key]));
   }
 
   function tidy(text) {
@@ -447,7 +455,7 @@ textarea:read-only, .checkout input:read-only { background: #ebeee8; }
     }
     return {
       contact: updated,
-      message: missing.length === 0 ? "已填入三项，请核对后提交。" : `请手动核对或补填${missing.join("、")}。`,
+      message: missing.length === 0 ? "已填入三项，请核对。" : `请手动核对或补填${missing.join("、")}。`,
     };
   }
 
@@ -458,7 +466,7 @@ textarea:read-only, .checkout input:read-only { background: #ebeee8; }
     return next;
   }
 
-  const api = { fields, sample, validateContact, fillDeliveryFields, resolveAttempt };
+  const api = { fields, sample, validateContact, isConfirmedContact, fillDeliveryFields, resolveAttempt };
   if (typeof module === "object" && module.exports) module.exports = api;
   else globalThis.DeliveryForm = api;
 }());
@@ -628,6 +636,7 @@ textarea:read-only, .checkout input:read-only { background: #ebeee8; }
   const sheet = byId("checkout-sheet");
   const mobile = matchMedia("(max-width: 740px)");
   const mobileSubmit = byId("mobile-submit");
+  const confirmButton = byId("confirm-details");
   const feedback = byId("submit-message");
   const note = byId("note");
   const transcript = byId("delivery-text");
@@ -651,6 +660,7 @@ textarea:read-only, .checkout input:read-only { background: #ebeee8; }
   } catch {
     // The submit handler reports storage failures before sending an order.
   }
+  let confirmedContact = state.lastContact;
 
   function emptyState() {
     return { pending: null, latest: null };
@@ -687,12 +697,36 @@ textarea:read-only, .checkout input:read-only { background: #ebeee8; }
   }
 
   function canSkipDetails() {
-    return Boolean(state.lastContact && delivery.validateContact(readContact()).contact);
+    return delivery.isConfirmedContact(readContact(), confirmedContact);
+  }
+
+  function checkContact() {
+    const checked = delivery.validateContact(readContact());
+    if (checked.contact) return checked.contact;
+    openDetails();
+    const input = contactFields[checked.key];
+    input.setAttribute("aria-invalid", "true");
+    message(feedback, checked.message, "error");
+    input.focus();
+    return null;
+  }
+
+  function confirmDetails() {
+    if (!sheet.open || confirmButton.disabled) return;
+    const contact = checkContact();
+    if (!contact) return;
+    confirmedContact = contact;
+    showContact(contact);
+    message(feedback, "");
+    updateMobileSubmit();
+    sheet.close();
+    mobileSubmit.focus();
   }
 
   mobile.addEventListener("change", placeBasket);
   byId("open-details").addEventListener("click", openDetails);
   byId("close-details").addEventListener("click", () => sheet.close());
+  confirmButton.addEventListener("click", confirmDetails);
   mobileSubmit.addEventListener("click", () => {
     if (state.pending || !canSkipDetails()) openDetails();
     else basket.requestSubmit();
@@ -816,6 +850,8 @@ textarea:read-only, .checkout input:read-only { background: #ebeee8; }
     note.readOnly = locked;
     byId("submit").hidden = locked;
     byId("submit").disabled = sending || !hasItems;
+    confirmButton.hidden = locked;
+    confirmButton.disabled = sending || !hasItems;
     byId("retry").hidden = !locked;
     byId("retry").disabled = sending;
     byId("retry").textContent = sending ? "正在确认…" : "重试确认同一单";
@@ -878,24 +914,21 @@ textarea:read-only, .checkout input:read-only { background: #ebeee8; }
     if (!state.pending) {
       const items = [...cart].filter(([, quantity]) => quantity > 0).map(([menu_id, quantity]) => ({ menu_id, quantity }));
       if (items.length === 0) return;
-      if (mobile.matches && !sheet.open && !canSkipDetails()) {
+      if (mobile.matches && sheet.open) {
+        confirmDetails();
+        return;
+      }
+      if (mobile.matches && !canSkipDetails()) {
         openDetails();
         return;
       }
-      const checked = delivery.validateContact(readContact());
-      if (!checked.contact) {
-        openDetails();
-        const input = contactFields[checked.key];
-        input.setAttribute("aria-invalid", "true");
-        message(feedback, checked.message, "error");
-        input.focus();
-        return;
-      }
+      const contact = checkContact();
+      if (!contact) return;
       if (preview) {
         const selected = previewMenu.filter(item => cart.get(item.id) > 0);
         const total = selected.reduce((sum, item) => sum + item.price_cents * cart.get(item.id), 0);
         state.latest = demo.create(selected.map(item => ({ name: item.name, quantity: cart.get(item.id) })), total);
-        state.lastContact = checked.contact;
+        state.lastContact = contact;
         resetDraft();
         renderCart();
         renderTracking();
@@ -913,7 +946,7 @@ textarea:read-only, .checkout input:read-only { background: #ebeee8; }
           return;
         }
         const request_id = Array.from(crypto.getRandomValues(new Uint8Array(32)), byte => byte.toString(16).padStart(2, "0")).join("");
-        save({ ...stored, pending: { request_id, items, note: note.value, contact: checked.contact } });
+        save({ ...stored, pending: { request_id, items, note: note.value, contact } });
       } catch {
         openDetails();
         message(feedback, "浏览器无法保存下单凭证。请允许本地存储后重试。", "error");
@@ -972,9 +1005,10 @@ textarea:read-only, .checkout input:read-only { background: #ebeee8; }
     cart.clear();
     note.value = "";
     transcript.value = "";
-    showContact(state.lastContact);
+    confirmedContact = state.lastContact;
+    showContact(confirmedContact);
     if (sheet.open) sheet.close();
-    byId("delivery-assist").open = false;
+    byId("delivery-assist").open = true;
     message(feedback, "");
     message(byId("delivery-status"), "");
   }

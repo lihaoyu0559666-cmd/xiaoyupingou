@@ -56,7 +56,7 @@
             <ul id="basket-lines" class="basket-lines"></ul>
             <fieldset id="contact-fields" class="delivery-fields">
               <legend>收货信息 <span>三项必填</span></legend>
-              <details class="delivery-assist" id="delivery-assist">
+              <details class="delivery-assist" id="delivery-assist" open>
                 <summary>整理收货信息</summary>
                 <label for="delivery-text">收货信息原文</label>
                 <textarea id="delivery-text" maxlength="1000" rows="3" aria-describedby="delivery-help" placeholder="例如：姓名林小满，电话13800001234，地址杭州市西湖区示例路18号"></textarea>
@@ -87,6 +87,7 @@
             <div class="checkout-actions">
               <div class="total"><span>合计</span><strong id="total">¥0.00</strong></div>
               <p id="submit-message" class="notice" role="status" hidden></p>
+              <button class="primary submit" id="confirm-details" type="button" disabled>确认信息</button>
               <button class="primary submit" id="submit" type="submit" disabled>提交测试订单</button>
               <button class="primary submit" id="retry" type="submit" hidden>重试确认同一单</button>
             </div>

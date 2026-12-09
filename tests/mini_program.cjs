@@ -72,9 +72,12 @@ async function verify() {
 
   require("../wechat/miniprogram/pages/order/index.js");
   let page = await loadPage();
+  assert.equal(page.data.assistOpen, true);
   page.beginCheckout();
   assert.equal(page.data.checkoutOpen, false);
   page.openCheckout();
+  page.confirmCheckout();
+  assert.equal(page.data.checkoutOpen, true);
   await page.submitOrder();
   assert.equal(submissions.length, 0);
   page.closeCheckout();
@@ -85,15 +88,19 @@ async function verify() {
   await page.beginCheckout();
   assert.equal(page.data.checkoutOpen, true);
   assert.equal(submissions.length, 0);
-  await page.submitOrder();
+  page.confirmCheckout();
   assert.equal(submissions.length, 0);
+  assert.equal(page.data.checkoutOpen, true);
   assert.match(page.data.feedback, /姓名/);
   page.changeTranscript({ detail: { value: delivery.sample } });
   page.organizeDelivery();
   assert.deepEqual(page.data.contact, {
     name: "林小满", phone: "13800001234", address: "杭州市西湖区示例路18号2幢502室",
   });
-  await page.submitOrder();
+  page.confirmCheckout();
+  assert.equal(page.data.checkoutOpen, false);
+  assert.equal(submissions.length, 0);
+  await page.beginCheckout();
   assert.equal(page.data.pending, true);
   assert.match(page.data.feedback, /暂未确认/);
   assert.match(submissions[0].payload.request_id, /^[0-9a-f]{64}$/);
@@ -113,6 +120,7 @@ async function verify() {
   assert.equal(page.data.tracking.amount, `¥${(item.price_cents * 2 / 100).toFixed(2)}`);
   assert.equal(page.data.checkoutOpen, false);
   assert.equal(page.data.canSubmitDirect, true);
+  assert.equal(page.data.assistOpen, true);
 
   const headers = { Authorization: staffAuth, "Content-Type": "application/json" };
   const staffOrders = await (await fetch(service + "/api/staff/orders", { headers })).json();
@@ -134,13 +142,17 @@ async function verify() {
   page.closeCheckout();
   await page.beginCheckout();
   assert.equal(page.data.checkoutOpen, true);
-  await page.submitOrder();
+  page.confirmCheckout();
   assert.match(page.data.feedback, /地址/);
   assert.equal(submissions.length, 2);
   page.changeContact({ currentTarget: { dataset: { field: "address" } }, detail: { value: "示例路20号" } });
   page.closeCheckout();
   await page.beginCheckout();
+  assert.equal(page.data.checkoutOpen, true);
+  page.confirmCheckout();
   assert.equal(page.data.checkoutOpen, false);
+  assert.equal(submissions.length, 2);
+  await page.beginCheckout();
   assert.equal(submissions[2].payload.contact.address, "示例路20号");
   page.onUnload();
   await verifyOutOfOrderResponses();
@@ -164,6 +176,7 @@ async function verifyOutOfOrderResponses() {
     const first = await loadPage();
     select(first);
     first.openCheckout();
+    first.confirmCheckout();
     const delayed = first.submitOrder();
     await Promise.resolve();
     first.onUnload();
@@ -174,6 +187,8 @@ async function verifyOutOfOrderResponses() {
     await retry;
 
     select(second);
+    second.openCheckout();
+    second.confirmCheckout();
     const newer = second.submitOrder();
     await Promise.resolve();
     requests[0].success({ statusCode: 201, data: lostResponse });

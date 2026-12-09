@@ -50,11 +50,16 @@
   right: 0;
   bottom: 0;
   z-index: 3;
+  display: flex;
+  flex-direction: column;
+  height: 90vh;
   padding-bottom: calc(24rpx + env(safe-area-inset-bottom));
   border-radius: 24rpx 24rpx 0 0;
 }
 .checkout-heading { display: flex; align-items: center; justify-content: space-between; margin-bottom: 16rpx; }
-.checkout-scroll { height: 74vh; }
+.checkout-scroll { flex: 1; height: 0; min-height: 0; }
+.checkout-footer { border-top: 1px solid #d7dfd3; }
+.checkout-footer .feedback { margin: 0 0 12rpx; }
 .basket-line { display: flex; align-items: center; justify-content: space-between; gap: 12rpx; margin: 8rpx 0; }
 .delivery-section { margin-top: 24rpx; padding-top: 16rpx; border-top: 1px solid #d7dfd3; }
 .delivery-heading { margin-bottom: 12rpx; }

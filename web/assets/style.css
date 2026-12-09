@@ -92,7 +92,7 @@ h3 { font-size: 1.02rem; }
 .checkout .basket-lines li { align-items: center; }
 .basket-item { display: grid; }
 .basket-item span { color: var(--muted); }
-#close-details { display: none; }
+#close-details, #confirm-details { display: none; }
 .receipt label { display: block; margin: 1.15rem 0 .35rem; font-size: .9rem; font-weight: 650; }
 .receipt label span { font-weight: 400; margin-left: .35rem; }
 textarea, .checkout input {
@@ -216,7 +216,8 @@ textarea:read-only, .checkout input:read-only { background: #ebeee8; }
   background: var(--surface);
 }
 .checkout-sheet .basket-heading h2 { margin: 0; }
-.checkout-sheet #close-details { display: block; }
+.checkout-sheet #close-details, .checkout-sheet #confirm-details { display: block; }
+.checkout-sheet #submit { display: none; }
 .checkout-sheet .checkout-actions {
   position: sticky;
   bottom: 0;

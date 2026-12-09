@@ -21,6 +21,12 @@
     return { contact };
   }
 
+  function isConfirmedContact(values, confirmed) {
+    if (!confirmed) return false;
+    const { contact } = validateContact(values);
+    return Boolean(contact && Object.keys(fields).every(key => contact[key] === confirmed[key]));
+  }
+
   function tidy(text) {
     return text.replace(/^[\s:,;。！!、]+|[\s:,;。！!、]+$/g, "");
   }
@@ -87,7 +93,7 @@
     }
     return {
       contact: updated,
-      message: missing.length === 0 ? "已填入三项，请核对后提交。" : `请手动核对或补填${missing.join("、")}。`,
+      message: missing.length === 0 ? "已填入三项，请核对。" : `请手动核对或补填${missing.join("、")}。`,
     };
   }
 
@@ -98,7 +104,7 @@
     return next;
   }
 
-  const api = { fields, sample, validateContact, fillDeliveryFields, resolveAttempt };
+  const api = { fields, sample, validateContact, isConfirmedContact, fillDeliveryFields, resolveAttempt };
   if (typeof module === "object" && module.exports) module.exports = api;
   else globalThis.DeliveryForm = api;
 }());

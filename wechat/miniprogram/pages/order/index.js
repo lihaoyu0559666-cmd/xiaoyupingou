@@ -32,7 +32,7 @@ Page({
     contactFocus: "",
     checkoutOpen: false,
     canSubmitDirect: false,
-    assistOpen: false,
+    assistOpen: true,
     transcript: "",
     deliveryMessage: "",
     sending: false,
@@ -63,6 +63,7 @@ Page({
       return;
     }
 
+    this.confirmedContact = this.orderState.lastContact;
     const pending = this.orderState.pending;
     if (pending) {
       this.fillPending(pending);
@@ -105,7 +106,7 @@ Page({
   },
 
   setContact(contact) {
-    const canSubmitDirect = Boolean(this.orderState.lastContact && delivery.validateContact(contact).contact);
+    const canSubmitDirect = delivery.isConfirmedContact(contact, this.confirmedContact);
     this.setData({ contact, canSubmitDirect });
   },
 
@@ -115,6 +116,23 @@ Page({
 
   closeCheckout() {
     this.setData({ checkoutOpen: false, contactFocus: "" });
+  },
+
+  checkContact() {
+    const checked = delivery.validateContact(this.data.contact);
+    if (checked.contact) return checked.contact;
+    this.setData({ checkoutOpen: true, feedback: checked.message, contactFocus: checked.key });
+    return null;
+  },
+
+  confirmCheckout() {
+    if (!this.data.checkoutOpen || this.data.sending || this.orderState.pending || !this.data.lines.length) return;
+    const contact = this.checkContact();
+    if (!contact) return;
+    this.confirmedContact = contact;
+    this.setContact(contact);
+    this.setData({ feedback: "" });
+    this.closeCheckout();
   },
 
   ignoreTouchMove() {},
@@ -230,16 +248,12 @@ Page({
     if (this.data.sending || !this.origin || (!this.orderState.pending && !this.data.lines.length)) return;
     let contact;
     if (!this.orderState.pending) {
-      if (!this.data.checkoutOpen && !this.data.canSubmitDirect) {
+      if (!this.data.canSubmitDirect) {
         this.openCheckout();
         return;
       }
-      const checked = delivery.validateContact(this.data.contact);
-      if (!checked.contact) {
-        this.setData({ checkoutOpen: true, feedback: checked.message, contactFocus: checked.key });
-        return;
-      }
-      contact = checked.contact;
+      contact = this.checkContact();
+      if (!contact) return;
     }
     this.setData({ sending: true, feedback: "正在确认订单…" });
     let attempt;
@@ -270,10 +284,11 @@ Page({
       if (next) this.save(next);
       else this.orderState = stored;
       if (!this.unloaded) {
+        this.confirmedContact = this.orderState.lastContact;
         this.fillPending(this.orderState.pending);
         this.setData({
           checkoutOpen: Boolean(this.orderState.pending),
-          transcript: "", deliveryMessage: "", assistOpen: false, contactFocus: "",
+          transcript: "", deliveryMessage: "", assistOpen: true, contactFocus: "",
           feedback: this.orderState.pending ? "还有一笔订单待确认。" : "",
         });
         this.updateTracking();

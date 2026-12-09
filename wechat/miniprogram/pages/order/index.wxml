@@ -63,7 +63,7 @@
         <view class="between delivery-heading">
           <text class="section-title">收货信息</text><text class="muted">三项必填</text>
         </view>
-        <button class="assist-toggle" bindtap="toggleDeliveryAssist" disabled="{{sending || pending}}">{{assistOpen ? '收起收货信息整理' : '整理收货信息'}}</button>
+        <button class="assist-toggle" bindtap="toggleDeliveryAssist" disabled="{{sending || pending}}">整理收货信息 {{assistOpen ? '▴' : '▾'}}</button>
         <view wx:if="{{assistOpen}}" class="delivery-assist">
           <view class="muted">可直接输入、粘贴，或用输入法的语音键录入。</view>
           <textarea class="note transcript" aria-label="收货信息原文" value="{{transcript}}" maxlength="1000" bindinput="changeTranscript" disabled="{{sending || pending}}" fixed placeholder="例如：姓名林小满，电话13800001234，地址杭州市西湖区示例路18号" />
@@ -85,14 +85,17 @@
       </view>
       <view class="note-label">备注 <text class="muted">选填</text></view>
       <textarea aria-label="备注" class="note" value="{{note}}" maxlength="200" bindinput="changeNote" disabled="{{sending || pending}}" fixed placeholder="例：少辣" />
+    </scroll-view>
+    <view class="checkout-footer">
       <view class="total between">
         <text>合计</text>
         <text class="amount">{{total}}</text>
       </view>
-      <button class="primary" loading="{{sending}}" disabled="{{sending || !(pending || lines.length)}}" bindtap="submitOrder">
-        {{sending ? '正在确认…' : pending ? '重试确认同一单' : '提交测试订单'}}
-      </button>
       <view wx:if="{{feedback}}" class="feedback" aria-live="polite">{{feedback}}</view>
-    </scroll-view>
+      <button wx:if="{{pending}}" class="primary" loading="{{sending}}" disabled="{{sending}}" bindtap="submitOrder">
+        {{sending ? '正在确认…' : '重试确认同一单'}}
+      </button>
+      <button wx:else class="primary" disabled="{{sending || !lines.length}}" bindtap="confirmCheckout">确认信息</button>
+    </view>
   </view>
 </view>
