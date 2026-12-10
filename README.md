@@ -82,16 +82,17 @@ pwsh.exe -NoLogo -NoProfile -ExecutionPolicy Bypass -File .\start.ps1 -Lan
 
 订单保存在工作区 `data\orders.sqlite3`。服务重启复用这个文件。查询凭证保存在顾客下单时使用的小程序或浏览器本地存储，按 API 地址区分。请在原入口查看进度，清空该入口的本地存储会丢失凭证。
 
-备份前先停止服务并等进程退出。从工作区运行：
+使用 SQLite 的一致性快照备份订单，服务可保持运行。从工作区运行：
 
 ```powershell
-New-Item -ItemType Directory -Path .\backups -Force | Out-Null
-$backupPath = Join-Path .\backups ('orders-' + (Get-Date -Format 'yyyyMMdd-HHmmss') + '.sqlite3')
-if (Test-Path -LiteralPath $backupPath) { throw '此备份文件名已存在，请稍后重试' }
-Copy-Item -LiteralPath .\data\orders.sqlite3 -Destination $backupPath -ErrorAction Stop
+$backupPath = '.\backups\orders-' + (Get-Date -Format 'yyyyMMdd-HHmmss-fff') + '.sqlite3'
+python .\backup_orders.py .\data\orders.sqlite3 $backupPath
+if ($LASTEXITCODE -ne 0) { throw '备份失败，请检查错误日志。' }
 ```
 
-可以把备份副本存到另一块磁盘。恢复时先停止服务，在工作区保留现有 `data` 文件夹，再把所选备份复制到新的 `data\orders.sqlite3`。
+快照通过完整性和订单字段检查后才写入目标路径。备份包含收货信息和订单查询凭证，副本可保存在限制访问的另一块磁盘。自动验收会在临时目录重开备份、读取原订单并验证幂等重试。正式恢复时可先用同一工具从所选备份生成一份校验过的副本，再按下面的方式替换工作库。
+
+确认恢复窗口后，先停止服务，在工作区保留现有 `data` 文件夹，再把已校验的备份复制到新的 `data\orders.sqlite3`。
 
 ```powershell
 $backupPath = Read-Host '请输入要恢复的 SQLite 备份路径'
@@ -105,6 +106,26 @@ Copy-Item -LiteralPath $backupPath -Destination .\data\orders.sqlite3 -ErrorActi
 
 重启后登录派送工作台，核对备份当时的订单和状态。若还需要沿用工作台凭证，单独妥善备份 `config.local.json`。
 
+## 健康与值守检查
+
+运行当前版本的本机服务后，以下命令可供 Windows 任务计划程序或运维脚本调用：
+
+```powershell
+python .\check_ops.py --base-url http://127.0.0.1:8000 --db .\data\orders.sqlite3 --backups .\backups --json
+```
+
+检查包括服务能否读订单库、数据库所在磁盘的剩余空间、最久待接单时长和最近一份备份的完整性及时效。备份时效按快照文件的修改时间计算。默认告警阈值为剩余空间低于 1 GiB、待接单超过 15 分钟或备份超过 60 分钟，可分别用 `--min-free-mib`、`--max-pending-minutes` 和 `--max-backup-age-minutes` 调整。退出码 `0` 表示全部通过，`1` 表示有告警，`2` 表示参数有误。排查时先看哪项失败，再决定重启、增加空间或补做备份。
+
+本机的 `GET /health/live` 表示 API 进程可响应，`GET /health/ready` 表示当前订单库可读，订单库异常时返回 `503`。值守输出只包含运行状态和汇总数据。
+
+服务日志记录自行生成的请求标识、HTTP 方法、路由模板、状态码和处理耗时。页面或客户端可通过响应头 `X-Request-ID` 提供排查编号。路由模板用 `{order_number}` 代表实际单号，收货信息、请求参数和认证头不进入访问记录。
+
+## 升级前快照与回滚
+
+升级前先保存当前程序版本和通过检查的订单快照。每次运行自动验收会模拟一次旧版库升级和回滚，确认旧订单、查询凭证和重复提交兼容。
+
+正式回滚时先停止接单，保留升级后的数据库副本，再按备份恢复步骤恢复升级前的快照，并启动对应程序版本。升级后产生的订单保存在新版数据库副本里，恢复前要核对这些订单和在途配送。恢复后检查本机就绪状态和旧订单，再恢复接单。
+
 ## API 与验收
 
 | 接口 | 用途 |
@@ -117,12 +138,18 @@ Copy-Item -LiteralPath $backupPath -Destination .\data\orders.sqlite3 -ErrorActi
 
 初次创建提交入库后返回 `201`。同标识与相同菜品、数量、备注及收货信息的提交返回 `200` 和原订单凭证，菜品条目顺序不影响重试。同标识改动这些内容返回 `409`。金额和菜品快照由服务端生成。待接单可接单或拒单，已接单可标记送达，对应 API 的 `completed` 状态。非法跳转返回 `409`。
 
-运行自动验收，使用临时数据库和临时端口。安装 Node.js 18 或更新版本时，还会用模拟的微信运行接口验证小程序逻辑，包括回包丢失后的重试和送达状态：
+运行统一自动验收，需要 Python 项目依赖、Node.js 22 或更新版本，以及 Chrome、Edge 或 Chromium。使用临时数据库、临时端口及独立浏览器配置：
 
 ```powershell
 $testPython = if (Test-Path -LiteralPath .\.venv\Scripts\python.exe) { '.\.venv\Scripts\python.exe' } else { 'python.exe' }
-& $testPython -m unittest discover -s tests -v
+& $testPython .\verify.py
 ```
+
+自动验收核对源码和静态演示产物，并运行订单接口、小程序逻辑、数据恢复和浏览器回归。机器缺少浏览器时，可用 `verify.py --core` 运行其余检查。自定义浏览器路径使用环境变量 `TEST_BROWSER`。有微信开发者工具时，传入 `--wechat-tools <wcc-exec目录>`，或设置 `TAKEOUT_WECHAT_TOOLS`，可把 WXML/WXSS 编译加入同一次验收。
+
+仓库中的 [GitHub Actions 配置](.github/workflows/acceptance.yml)在推送和拉取请求上使用 Windows 环境运行同一套验收。
+
+各阶段的目标和通过条件见 [成熟度路线](ROADMAP.md)。
 
 ## 正式上线前
 

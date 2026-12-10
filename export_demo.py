@@ -1,3 +1,4 @@
+import argparse
 from pathlib import Path
 
 
@@ -12,7 +13,7 @@ ASSETS = (
 )
 
 
-def main():
+def render_demo():
     page = (ROOT / "web/order.html").read_text(encoding="utf-8")
     page = page.replace('<body class="customer-page">', '<body class="customer-page" data-standalone-demo>')
     scripts = []
@@ -26,8 +27,20 @@ def main():
         else:
             scripts.append(block)
             page = page.replace(f"  {marker}\n", "")
-    page = page.replace("</body>", "\n".join(scripts) + "\n</body>")
+    return page.replace("</body>", "\n".join(scripts) + "\n</body>")
+
+
+def main():
+    parser = argparse.ArgumentParser(description="生成或核对静态演示页。")
+    parser.add_argument("--check", action="store_true", help="核对演示页是否与源码一致")
+    args = parser.parse_args()
+    page = render_demo()
     target = ROOT / "docs/index.html"
+    if args.check:
+        if not target.is_file() or target.read_text(encoding="utf-8") != page:
+            parser.exit(1, "演示页与源码不一致。请运行 python export_demo.py 更新。\n")
+        print("演示页与源码一致。")
+        return
     target.parent.mkdir(exist_ok=True)
     target.write_text(page, encoding="utf-8")
     print(target)

@@ -1,9 +1,11 @@
 import argparse
 import hashlib
 import json
+import logging
 import re
 import secrets
 import sqlite3
+import time
 import unicodedata
 from contextlib import asynccontextmanager, closing, contextmanager
 from datetime import datetime, timezone
@@ -39,6 +41,7 @@ MENU = {
 }
 
 PREVIOUS_STATUS = {"accepted": "pending", "rejected": "pending", "completed": "accepted"}
+REQUEST_LOG = logging.getLogger("uvicorn.error")
 
 
 class LineInput(BaseModel):
@@ -146,7 +149,20 @@ def create_app(db_path: Path, staff_username: str, staff_password: str):
 
     @app.middleware("http")
     async def response_headers(request, call_next):
-        response = await call_next(request)
+        started = time.perf_counter()
+        request_id = secrets.token_hex(12)
+        status_code = 500
+        try:
+            response = await call_next(request)
+            status_code = response.status_code
+        finally:
+            route = getattr(request.scope.get("route"), "path", "-")
+            method = request.method if request.method in {"GET", "POST", "HEAD", "OPTIONS"} else "-"
+            REQUEST_LOG.info(
+                "request_id=%s method=%s route=%s status=%s duration_ms=%.1f",
+                request_id, method, route, status_code, (time.perf_counter() - started) * 1000,
+            )
+        response.headers["X-Request-ID"] = request_id
         response.headers["Cache-Control"] = "no-store"
         response.headers["Referrer-Policy"] = "no-referrer"
         response.headers["X-Content-Type-Options"] = "nosniff"
@@ -154,6 +170,21 @@ def create_app(db_path: Path, staff_username: str, staff_password: str):
             "default-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'"
         )
         return response
+
+    @app.get("/health/live", include_in_schema=False)
+    def liveness():
+        return {"status": "ok"}
+
+    @app.get("/health/ready", include_in_schema=False)
+    def readiness(response: Response):
+        try:
+            uri = db_path.absolute().as_uri() + "?mode=ro"
+            with closing(sqlite3.connect(uri, uri=True, timeout=1)) as db:
+                db.execute("SELECT 1 FROM orders LIMIT 1").fetchone()
+        except (sqlite3.Error, OSError):
+            response.status_code = 503
+            return {"status": "unavailable"}
+        return {"status": "ok"}
 
     @app.get("/", include_in_schema=False)
     def home():
@@ -299,7 +330,7 @@ def main():
     host = "0.0.0.0" if args.lan else "127.0.0.1"
     print(f"顾客页 http://127.0.0.1:{port}/order  |  店员页 http://127.0.0.1:{port}/staff", flush=True)
     print(f"店员凭证请查看 {CONFIG.name}", flush=True)
-    uvicorn.run(create_app(DATABASE, username, password), host=host, port=port, proxy_headers=False)
+    uvicorn.run(create_app(DATABASE, username, password), host=host, port=port, proxy_headers=False, access_log=False)
 
 
 if __name__ == "__main__":
